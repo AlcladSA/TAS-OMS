@@ -22,7 +22,7 @@ export default function ActionForm({ action, submit, className, children }) {
     startTransition(() => formAction(fd))
   }
   const button = (
-    <button form={id} className={submit.cls || 'btn btn-primary btn-lg'} disabled={pending}>
+    <button form={id} className={submit.cls || 'btn btn-primary btn-lg'} disabled={pending || submit.disabled}>
       {pending ? <span className="spin" /> : <i className={`ph ${submit.icon}`} />}{pending ? 'Saving…' : submit.label}
     </button>
   )

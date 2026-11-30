@@ -1,281 +1,154 @@
 import Link from 'next/link'
-import { db, fetchAll, requireRole } from '@/lib/server'
+import { requireRole, rpcAll } from '@/lib/server'
 import { invMasters, storeLabel } from '@/lib/inventory'
-import { SHIFTS, fgItems, fgPosition, prodMissing } from '@/lib/production'
+import { SHIFTS, STEPS, orderNeeds, prodMissing, prodOrders } from '@/lib/production'
 import { getSettings } from '@/lib/settings'
-import { day, qty, today } from '@/lib/tas'
+import { listCoreSettings } from '@/lib/bom-server'
+import { can, day, money, qty, today } from '@/lib/tas'
 import { ClickRow, LinkBusy } from '../ui'
 import ProdTabs from './ProdTabs'
-import PlanDialog from './PlanDialog'
-import { listCoreSettings } from '@/lib/bom-server'
-import OrderNeedDialog from './OrderNeedDialog'
-import NewPlanDialog from './NewPlanDialog'
-import DeletePlanModal from './DeletePlanModal'
+import CreateOrderDialog from './CreateOrderDialog'
 
-export async function generateMetadata({ searchParams }) {
+export const metadata = { title: 'Production' }
+
+const FILTERS = [['open', 'Open'], ['RM', 'Waiting for RM'], ['LINE', 'On the line'], ['QC', 'In QC'], ['all', 'All']]
+
+// Production: what approved orders still need made (Create production order per product), and the production orders
+// (one product each) with the step each is on. ?new=<fg item id> opens Create production order for that product.
+export default async function Production({ searchParams }) {
   const sp = await searchParams
-  if (sp.new) return { title: 'New Production Plan' }
-  if (/^\d+$/.test(sp.view || '')) {
-    const { data } = await db().from('production_plans').select('plan_no').eq('id', sp.view).maybeSingle()
-    if (data?.plan_no) return { title: { absolute: data.plan_no } }
-  }
-  if (sp.need) return { title: 'What Open Orders Need' }
-  return { title: 'Production Planning' }
-}
-
-const LIMIT = 100
-
-export default async function Planning({ searchParams }) {
-  const sp = await searchParams
+  const show = FILTERS.some(([k]) => k === sp.show) ? sp.show : 'open'
   const term = String(sp.q || '').replace(/[,()*%]/g, '').trim()
-  const showPlans = sp.plans || 'open'
-  const showAll = sp.show === 'all'
-  const showNeed = Boolean(sp.need)
-  const isNew = Boolean(sp.new)
-  const viewId = /^\d+$/.test(sp.view || '') ? sp.view : null
+  const newItem = /^\d+$/.test(sp.new || '') ? Number(sp.new) : null
 
-  let q = db().from('production_plans')
-    .select('*, line:stores(name, plant_code), items:plan_items(qty, produced_qty), issues:transfers(id, doc_no), dprs:productions(id, dpr_no)')
-    .order('plan_date', { ascending: false }).order('id', { ascending: false }).limit(LIMIT)
-  if (showPlans === 'open') q = q.eq('status', 'OPEN')
-  if (term) q = q.ilike('plan_no', `%${term}%`)
-
-  const planQuery = viewId
-    ? db().from('production_plans')
-        .select('*, line:stores(id, name, plant_code), items:plan_items(*, f:fg_items(code, brand, color_code, color_name, core, skin, width, length, thickness, grade, m2_per_pc)), issues:transfers(id, doc_no, doc_date, items:transfer_items(material_id, qty, m:materials(id, code, name, uom))), dprs:productions(id, dpr_no, prod_date)')
-        .eq('id', viewId).maybeSingle()
-    : Promise.resolve({ data: null })
-
-  const optionsQuery = isNew ? db().rpc('item_options') : Promise.resolve({ data: {} })
-
-  const [me, missing, s, pos, items, { stores, materials }, lines, { data: plans }, { data: viewPlan }, { data: options }, { settings: coreSettings }] = await Promise.all([
-    requireRole('manager'),
-    prodMissing(),
-    getSettings(),
-    fgPosition(),
-    fgItems(),
-    invMasters(),
-    fetchAll(() => db().from('order_items').select('fg_item_id, qty, dispatched_qty, ready_qty, orders!inner(quote_no, status, dispatch_status)')
-      .eq('orders.status', 'APPROVED').filter('orders.dispatch_status', 'isdistinct', 'SHORT_CLOSED')).catch(() => []),
-    q,
-    planQuery,
-    optionsQuery,
-    listCoreSettings(),
+  const [me, missing, s, needs, orders] = await Promise.all([
+    requireRole('plant'), prodMissing(), getSettings(), orderNeeds(), prodOrders({ open: show !== 'all', term }),
   ])
+  const canPlan = can(me, 'manager')
+  const rows = sp.need === 'all' ? needs.rows : needs.rows.filter((r) => r.short > 0)
+  const list = ['RM', 'LINE', 'QC'].includes(show) ? orders.rows.filter((p) => p.step === show) : orders.rows
+  const count = (k) => orders.rows.filter((p) => p.step === k).length
 
-  let stock = null
-  let m2 = 0
-  if (viewPlan) {
-    viewPlan.items?.sort((a, b) => a.id - b.id)
-    const { data: rm } = await db().rpc('stock_summary', { p_from: today(), p_to: today(), p_plant: viewPlan.line?.plant_code, p_store: null })
-    const { data: rmStores } = await db().from('stores').select('id').eq('plant_code', viewPlan.line?.plant_code).in('type', ['RM', 'WIP'])
-    const keep = new Set((rmStores || []).map((x) => x.id))
-    stock = (rm || []).filter((r) => keep.has(r.store_id) && Number(r.closing) !== 0)
-    m2 = viewPlan.items?.reduce((n, i) => n + i.qty * (i.f?.m2_per_pc || 0), 0) || 0
+  // Create production order: the product, its open customer order lines, lines to make on, and the material figures.
+  let create = null
+  if (newItem && canPlan) {
+    const [{ stores, materials }, { settings: coreSettings }, { data: rm }] = await Promise.all([
+      invMasters(), listCoreSettings(), rpcAll('stock_summary', { p_from: today(), p_to: today(), p_plant: null, p_store: null }),
+    ])
+    const row = needs.rows.find((r) => r.fg_item_id === newItem)
+    const f = row?.f || needs.items.find((x) => x.id === newItem)
+    const keep = new Set(stores.filter((x) => ['RM', 'WIP'].includes(x.type)).map((x) => x.id))
+    const stock = {}
+    for (const r of rm || []) if (keep.has(r.store_id) && Number(r.closing)) (stock[r.store_id] ??= {})[r.material_id] = Number(r.closing)
+    if (f) create = { f, short: row?.short || 0, lines: row?.lines || [], wip: stores.filter((x) => x.type === 'WIP'), stores: stores.filter((x) => keep.has(x.id)), stock, materials, coreSettings }
   }
-
-  const byId = Object.fromEntries(items.map((f) => [f.id, f]))
-  const quotes = {}
-  for (const l of lines) {
-    if (l.qty > (l.dispatched_qty || 0) + (l.ready_qty || 0)) {
-      (quotes[l.fg_item_id] ??= new Set()).add(l.orders.quote_no)
-    }
-  }
-
-  const allOrderRows = Object.values(pos).filter((p) => p.need > 0).map((p) => ({ ...p, f: byId[p.fg_item_id] }))
-    .sort((a, b) => b.short - a.short || (a.f?.code || '').localeCompare(b.f?.code || ''))
-  const rows = showAll ? allOrderRows : allOrderRows.filter((p) => p.short > 0)
-  const toMake = allOrderRows.reduce((n, r) => n + r.short, 0)
-  const wip = (stores || []).filter((x) => x.type === 'WIP')
-
-  const listParams = {
-    ...(term && { q: term }),
-    ...(showPlans !== 'open' && { plans: showPlans }),
-  }
-  const viewHref = (id) => `/production?${new URLSearchParams({ ...listParams, view: id })}`
-  const listHref = `/production${Object.keys(listParams).length ? `?${new URLSearchParams(listParams)}` : ''}`
-  const newHref = (all) => {
-    const p = new URLSearchParams()
-    p.set('new', '1')
-    if (all) p.set('show', 'all')
-    if (showPlans !== 'open') p.set('plans', showPlans)
-    if (term) p.set('q', term)
-    return `/production?${p.toString()}`
-  }
-
-  const plansHref = (mode) => {
-    const p = new URLSearchParams()
-    if (mode !== 'open') p.set('plans', mode)
-    if (term) p.set('q', term)
-    const qs = p.toString()
-    return `/production${qs ? `?${qs}` : ''}`
-  }
-
-  const needHref = (all) => {
-    const p = new URLSearchParams()
-    p.set('need', '1')
-    if (all) p.set('show', 'all')
-    if (showPlans !== 'open') p.set('plans', showPlans)
-    if (term) p.set('q', term)
-    return `/production?${p.toString()}`
-  }
-
-  const needCloseHref = listHref
+  const hrefOf = (p) => `/production?${new URLSearchParams({ ...(show !== 'open' && { show }), ...(term && { q: term }), ...(sp.need && { need: sp.need }), ...p })}`
 
   return (
     <>
       <ProdTabs tab="" missing={missing} />
       {!s.fg_store && !missing && me.role === 'admin' && (
-        <div className="banner warn mb-16">
-          <i className="ph ph-warning" />
-          <span>Pick the finished goods store orders ship from in Company Settings → Inventory, so its stock counts here.</span>
-        </div>
+        <div className="banner warn mb-16"><i className="ph ph-warning" /><span>Pick the finished goods store orders ship from in Company Settings → Inventory, so its stock counts here.</span></div>
       )}
+      {orders.error && <div className="banner warn mb-16"><i className="ph ph-warning" /><span>Run <b>migrate-024.sql</b> in Supabase: production orders need it.</span></div>}
 
-      {/* ── Production Plans Directory ── */}
-      <div className="card">
+      {/* What orders still need: one production order per product */}
+      <div className="card mb-20">
         <div className="tbl-top">
-          <h2 className="tbl-ttl">
-            <i className="ph ph-calendar-check" />Production Plans {(plans?.length ?? 0) > 0 && <span className="badge b-none">{plans.length}</span>}
-          </h2>
-          <div className="tbl-filters">
-            <Link prefetch={false} href={needHref(false)} className="btn btn-ghost btn-sm" title="View what customer orders still need">
-              <i className="ph ph-list-checks" />What orders need
-              {toMake > 0 && <span className="badge b-bad">{qty(toMake)}</span>}
-            </Link>
-            <nav className="tabs mb-0" aria-label="Plans status">
-              <Link prefetch={false} href={plansHref('open')} className={`tab${showPlans === 'open' ? ' on' : ''}`}>
-                <LinkBusy />Open Plans
-              </Link>
-              <Link prefetch={false} href={plansHref('all')} className={`tab${showPlans === 'all' ? ' on' : ''}`}>
-                <LinkBusy />All Plans
-              </Link>
-            </nav>
-            <form className="sw">
-              {showPlans !== 'open' && <input type="hidden" name="plans" value={showPlans} />}
-              <i className="ph ph-magnifying-glass" />
-              <input className="tsearch" name="q" defaultValue={term} placeholder="Plan no or line…" aria-label="Search plans" />
-            </form>
-            <Link prefetch={false} href={newHref(false)} scroll={false} className="btn btn-primary btn-sm">
-              <LinkBusy /><i className="ph ph-plus" />New Plan
-            </Link>
+          <div>
+            <h2 className="tbl-ttl">
+              <i className="ph ph-list-checks" />What orders still need
+              {rows.length > 0 && <span className="badge b-none">{rows.length}</span>}
+              {needs.toMake > 0 && <span className="badge b-bad">{qty(needs.toMake)} pcs still to make</span>}
+            </h2>
+            <span className="muted text-sm">Still to make = what approved orders need − in stock − in production − being checked. One production order per product.</span>
           </div>
+          <nav className="tabs mb-0" aria-label="Needs filter">
+            <Link prefetch={false} href={hrefOf({ need: '' })} scroll={false} className={`tab${sp.need !== 'all' ? ' on' : ''}`}><LinkBusy />Shortages</Link>
+            <Link prefetch={false} href={hrefOf({ need: 'all' })} scroll={false} className={`tab${sp.need === 'all' ? ' on' : ''}`}><LinkBusy />All</Link>
+          </nav>
         </div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
-              <tr>
-                <th>Plan No</th>
-                <th>Date</th>
-                <th>Shift</th>
-                <th>Line</th>
-                <th className="r">Planned pcs</th>
-                <th className="r">Produced</th>
-                <th>Status</th>
-                <th className="r">Actions</th>
-              </tr>
+              <tr><th>Product</th><th>Orders</th><th className="r">Orders need</th><th className="r">In stock</th><th className="r">In production</th><th className="r">Being checked</th><th className="r">Still to make</th><th className="r"><span className="sr-only">Plan</span></th></tr>
             </thead>
             <tbody>
-              {plans?.map((p) => {
-                const plannedPcs = p.items.reduce((n, i) => n + Number(i.qty), 0)
-                const producedPcs = p.items.reduce((n, i) => n + Number(i.produced_qty), 0)
-                const pct = plannedPcs > 0 ? Math.min(100, Math.round((producedPcs / plannedPcs) * 100)) : 0
-                const isComplete = producedPcs >= plannedPcs && plannedPcs > 0
-                const isStarted = producedPcs > 0
+              {rows.map((r) => (
+                <tr key={r.fg_item_id}>
+                  <td data-label="Product">
+                    <span className="mat-name">{r.f?.code}</span>
+                    <span className="mat-sub">{[r.f?.color_name, `${money(r.f?.m2_per_pc)} M2 / pc`].filter(Boolean).join(' · ')}</span>
+                  </td>
+                  <td className="text-sm" data-label="Orders">{[...new Set(r.lines.map((l) => l.quote_no))].join(', ') || <span className="muted">—</span>}</td>
+                  <td className="num" data-label="Orders need">{qty(r.need)}</td>
+                  <td className="num" data-label="In stock">{qty(Math.max(0, r.free))}</td>
+                  <td className="num" data-label="In production">{r.planned ? qty(r.planned) : <span className="muted">0</span>}</td>
+                  <td className="num" data-label="Being checked">{r.in_qc ? qty(r.in_qc) : <span className="muted">0</span>}</td>
+                  <td className={`num fw6${r.short ? ' red' : ''}`} data-label="Still to make">{qty(r.short)}<span className="mat-sub">{money(r.short * (r.f?.m2_per_pc || 0))} M2</span></td>
+                  <td className="r" data-label="">
+                    {canPlan && (
+                      <Link prefetch={false} href={hrefOf({ new: r.fg_item_id })} scroll={false} className={`btn btn-sm ${r.short > 0 ? 'btn-primary' : 'btn-ghost'}`}>
+                        <LinkBusy /><i className="ph ph-calendar-plus" />Create production order
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!rows.length && <div className="empty"><i className="ph ph-check-circle" /><h3>Nothing to make</h3><p>Every approved order is covered by stock, a production order or pieces being checked. Use All to see every open order.</p></div>}
+        </div>
+      </div>
 
+      {/* Production orders */}
+      <div className="card">
+        <div className="tbl-top">
+          <h2 className="tbl-ttl"><i className="ph ph-factory" />Production orders</h2>
+          <div className="tbl-filters">
+            <nav className="tabs mb-0" aria-label="Production order filter">
+              {FILTERS.map(([k, label]) => (
+                <Link key={k} prefetch={false} href={hrefOf({ show: k === 'open' ? '' : k })} scroll={false} className={`tab${show === k ? ' on' : ''}`}>
+                  <LinkBusy />{label}{['RM', 'LINE', 'QC'].includes(k) && count(k) > 0 && <span className="badge b-none">{count(k)}</span>}
+                </Link>
+              ))}
+            </nav>
+            <form className="sw" action="/production">
+              {show !== 'open' && <input type="hidden" name="show" value={show} />}
+              <i className="ph ph-magnifying-glass" />
+              <input className="tsearch" name="q" defaultValue={term} placeholder="Production order no…" aria-label="Search production orders" />
+            </form>
+            <form action="/production/print" target="_blank" className="d-flex ai-c gap-6" title="Every production order of one day on one ACP production plan sheet">
+              <input type="date" name="date" defaultValue={today()} aria-label="Plan date to print" style={{ width: 150 }} />
+              <button type="submit" className="btn btn-ghost btn-sm"><i className="ph ph-printer" />Print day&apos;s plan</button>
+            </form>
+          </div>
+        </div>
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>Production order</th><th>Product</th><th>Customer orders</th><th>Date · shift · line</th><th className="r">Made / planned</th><th>Step</th></tr></thead>
+            <tbody>
+              {list.map((p) => {
+                const planned = p.items.reduce((n, i) => n + Number(i.qty), 0)
+                const made = p.items.reduce((n, i) => n + Number(i.produced_qty), 0)
                 return (
-                  <ClickRow key={p.id} href={viewHref(p.id)}>
-                    <td className="nowrap"><Link prefetch={false} className="qno" href={viewHref(p.id)}>{p.plan_no}</Link></td>
-                    <td className="nowrap" data-label="Date">{day(p.plan_date)}</td>
-                    <td data-label="Shift">{SHIFTS[p.shift]}</td>
-                    <td data-label="Line">{storeLabel(p.line)}</td>
-                    <td className="num" data-label="Planned pcs">{qty(plannedPcs)}</td>
-                    <td className="num fw6" data-label="Produced">{qty(producedPcs)}</td>
-                    <td data-label="Status">
-                      {isComplete ? (
-                        <span className="badge b-ok">Completed</span>
-                      ) : isStarted ? (
-                        <span className="badge b-warn">In Progress · {pct}%</span>
-                      ) : (
-                        <span className="badge b-info">Scheduled</span>
-                      )}
-                    </td>
-                    <td className="r nowrap" data-label="Actions">
-                      <div className="row-acts">
-                        {p.status === 'OPEN' && (
-                          <Link
-                            prefetch={false}
-                            href={`/inventory/issue/new?plan=${p.id}`}
-                            className="btn btn-ghost btn-sm"
-                            title="Issue raw materials to line for this plan"
-                          >
-                            <i className="ph ph-arrows-left-right" /> Issue RM
-                          </Link>
-                        )}
-                        <Link
-                          prefetch={false}
-                          href={`/production/dpr/new?plan=${p.id}`}
-                          className="btn btn-primary btn-sm"
-                          title="Enter shift production report"
-                        >
-                          <i className="ph ph-factory" /> Enter DPR
-                        </Link>
-                        <DeletePlanModal plan={p} back={listHref} />
-                      </div>
-                    </td>
+                  <ClickRow key={p.id} href={`/production/order/${p.id}`}>
+                    <td className="nowrap"><Link prefetch={false} className="qno" href={`/production/order/${p.id}`}>{p.plan_no}</Link></td>
+                    <td data-label="Product"><span className="mat-name">{p.f?.code || '—'}</span>{p.f?.color_name && <span className="mat-sub">{p.f.color_name}</span>}</td>
+                    <td className="text-sm" data-label="Customer orders">{[...new Set(p.items.map((i) => i.o?.quote_no || 'Stock'))].join(', ')}</td>
+                    <td data-label="Date · shift · line">{day(p.plan_date)} · {SHIFTS[p.shift]}<span className="mat-sub">{storeLabel(p.line)}</span></td>
+                    <td className="num" data-label="Made / planned"><span className="fw6">{qty(made)}</span> / {qty(planned)}</td>
+                    <td data-label="Step"><span className={`badge ${STEPS[p.step][1]}`}>{STEPS[p.step][0]}</span>{p.release_note && <span className="mat-sub" title={p.release_note}>{p.release_note.slice(0, 40)}</span>}</td>
                   </ClickRow>
                 )
               })}
             </tbody>
           </table>
-          {!plans?.length && (
-            <div className="empty">
-              <i className="ph ph-calendar-check" />
-              <h3>No production plans found</h3>
-              <p>Press New Plan to schedule a shift on a production line.</p>
-            </div>
-          )}
+          {!list.length && <div className="empty"><i className="ph ph-factory" /><h3>No production orders here</h3><p>Create one from &ldquo;What orders still need&rdquo; above.</p></div>}
         </div>
       </div>
 
-      {showNeed && (
-        <OrderNeedDialog
-          rows={rows}
-          toMake={toMake}
-          showAll={showAll}
-          quotes={quotes}
-          filterHref={needHref}
-          closeHref={needCloseHref}
-        />
-      )}
-
-      {viewPlan && (
-        <PlanDialog
-          plan={viewPlan}
-          stock={stock}
-          m2={m2}
-          s={s}
-          closeHref={listHref}
-          coreSettings={coreSettings}
-          materials={materials}
-        />
-      )}
-
-      {isNew && !viewPlan && !showNeed && (
-        <NewPlanDialog
-          wip={wip}
-          allOrderRows={allOrderRows}
-          rows={rows}
-          showAll={showAll}
-          toMake={toMake}
-          quotes={quotes}
-          catalogItems={items}
-          options={options || {}}
-          shortagesHref={newHref(false)}
-          allHref={newHref(true)}
-          closeHref={listHref}
-        />
-      )}
+      {create && <CreateOrderDialog {...create} closeHref={hrefOf({ new: '' })} />}
     </>
   )
 }

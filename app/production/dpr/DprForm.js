@@ -74,18 +74,21 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
       .map((bom) => {
         const edit = userEdits[bom.key] || {}
         const material_id = edit.material_id !== undefined ? edit.material_id : (bom.material_id ? String(bom.material_id) : '')
-        const actual_qty = edit.actual_qty !== undefined ? edit.actual_qty : bom.system_qty
+        // Actual used starts empty: the floor types what it really used (or presses Same as BOM).
+        const actual_qty = edit.actual_qty !== undefined ? edit.actual_qty : ''
+        const blank = String(actual_qty).trim() === ''
         const reason = edit.reason !== undefined ? edit.reason : ''
         const sys = Number(bom.system_qty) || 0
-        const act = Number(actual_qty) || 0
+        const act = blank ? sys : Number(actual_qty) || 0
         const diffQty = Math.round((act - sys) * 10) / 10
         const diffPct = sys > 0 ? Math.round(((act - sys) / sys) * 1000) / 10 : 0
-        const isOverThreshold = Math.abs(diffPct) > 5.0
+        const isOverThreshold = !blank && Math.abs(diffPct) > 5.0
 
         return {
           ...bom,
           material_id,
           actual_qty,
+          blank,
           reason,
           diffQty,
           diffPct,
@@ -159,6 +162,12 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
   }
 
   const hasMissingReason = consumptionTable.some((c) => c.isOverThreshold && !String(c.reason || '').trim())
+  const missingActual = consumptionTable.filter((c) => c.blank && c.system_qty > 0).length
+  const sameAsBom = () => setUserEdits((prev) => {
+    const n = { ...prev }
+    for (const c of consumptionTable) if (c.blank && !c.isExtra) n[c.key] = { ...n[c.key], actual_qty: String(c.system_qty), edited: true }
+    return n
+  })
 
   // ── Wastage / scrap: one line per scrap type the BOM expects, plus any added by hand ──
   const scrapMats = materials.filter((m) => m.category === 'SCRAP')
@@ -197,7 +206,7 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
 
   return (
     <>
-      <ActionForm action={createProduction} submit={{ label: 'Save production', icon: 'ph-check', disabled: hasMissingReason }}>
+      <ActionForm action={createProduction} submit={{ label: missingActual ? `Type actual used (${missingActual} left)` : 'Save production', icon: 'ph-check', disabled: hasMissingReason || missingActual > 0 }}>
         <section className="fsec compact" style={{ padding: '12px 16px', marginBottom: 12 }}>
           {children}
         </section>
@@ -395,9 +404,14 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
                 <span className="badge b-none">{consumptionTable.length}</span>
               </h2>
               <span className="muted text-sm">
-                System (BOM) calculated from good + rejected pieces · Difference &gt; 5% requires a reason
+                System (BOM) calculated from good + rejected pieces · type what was really used · Difference &gt; 5% requires a reason
               </span>
             </div>
+            {missingActual > 0 && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={sameAsBom}>
+                <i className="ph ph-equals" /> Same as BOM ({missingActual})
+              </button>
+            )}
             {hasMissingReason && (
               <span className="badge b-danger fw6">
                 <i className="ph ph-warning-circle" /> Difference &gt; 5% requires a reason
@@ -437,7 +451,7 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
                   consumptionTable.map((c, idx) => {
                     const k = c.key
                     const rowClass = c.isOverThreshold ? 'variance-alert' : ''
-                    const diffText = c.system_qty > 0
+                    const diffText = c.blank ? '—' : c.system_qty > 0
                       ? `${c.diffPct > 0 ? '+' : ''}${c.diffPct.toFixed(1)}%`
                       : (c.actual_qty > 0 ? '+100%' : '0%')
 
@@ -487,12 +501,14 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
                               min={0}
                               step="any"
                               value={c.actual_qty}
+                              placeholder={c.system_qty > 0 ? String(c.system_qty) : undefined}
+                              required={c.system_qty > 0}
                               onChange={(e) => handleActualChange(k, e.target.value)}
                               aria-label="Actual quantity used"
                               style={{
                                 textAlign: 'right',
                                 fontWeight: 600,
-                                borderColor: c.isOverThreshold ? 'var(--red)' : undefined,
+                                borderColor: c.isOverThreshold || (c.blank && c.system_qty > 0) ? 'var(--red)' : undefined,
                               }}
                             />
                             <span className="muted text-xs" style={{ width: 24 }}>{c.uom}</span>
@@ -512,9 +528,11 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
                           >
                             {diffText}
                           </span>
-                          <div className="muted text-xs mt-2">
-                            {c.diffQty > 0 ? `+${c.diffQty}` : c.diffQty} {c.uom}
-                          </div>
+                          {!c.blank && (
+                            <div className="muted text-xs mt-2">
+                              {c.diffQty > 0 ? `+${c.diffQty}` : c.diffQty} {c.uom}
+                            </div>
+                          )}
                         </td>
 
                         <td className="va-m" data-label="Reason">

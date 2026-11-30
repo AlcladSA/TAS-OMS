@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { day, qty } from '@/lib/tas'
 import ActionForm from '../../inventory/ActionForm'
 
-export default function QcForm({ action, rows, shifts }) {
+// back: where to land after saving (a production order's page); otherwise the QC page.
+export default function QcForm({ action, rows, shifts, back }) {
   const [vals, setVals] = useState({})
 
   const totalGoodPcs = rows.reduce((n, r) => n + Number(r.good_qty || 0), 0)
@@ -47,6 +48,7 @@ export default function QcForm({ action, rows, shifts }) {
       className="card"
       submit={{ label: 'Save check — put into stock', icon: 'ph-seal-check', cls: 'btn btn-success' }}
     >
+      {back && <input type="hidden" name="back" value={back} />}
       <div className="tbl-top">
         <div>
           <h2 className="tbl-ttl">

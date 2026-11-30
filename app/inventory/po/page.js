@@ -285,6 +285,8 @@ export default async function POList({ searchParams }) {
           plants={plants}
           vendors={vendors}
           materials={materials}
+          // ?lines=<material id>:<qty>,… (Raise PO from a production order's raw material shortfall)
+          initial={String(sp.lines || '').split(',').map((x) => x.split(':')).filter(([m, q]) => /^\d+$/.test(m) && Number(q) > 0).map(([m, q]) => ({ material: m, qty: String(Math.ceil(Number(q))) }))}
           closeHref={listHref}
         />
       )}

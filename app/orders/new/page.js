@@ -17,8 +17,10 @@ export default async function NewQuote({ searchParams }) {
         customer_id: src.customer_id ? String(src.customer_id) : '',
         transport: String(src.transport ?? 0),
         notes: src.notes || '',
-        lines: src.items.map((it) => Object.fromEntries(
-          ['brand', 'color_code', 'grade', 'core', 'skin', 'width', 'length', 'thickness', 'qty', 'price'].map((k) => [k, it[k] == null ? '' : String(it[k])]))),
+        lines: src.items.map((it) => ({
+          ...Object.fromEntries(['brand', 'color_code', 'grade', 'core', 'skin', 'width', 'length', 'thickness', 'qty', 'price'].map((k) => [k, it[k] == null ? '' : String(it[k])])),
+          b_grade: !!it.b_grade,
+        })),
       }}
     />
   )

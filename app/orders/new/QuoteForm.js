@@ -7,7 +7,7 @@ import { Combobox, UnsavedGuard } from '../../ui'
 
 const PICKS = ['brand', 'color_code', 'grade', 'core', 'skin', 'width', 'length', 'thickness']
 const LABELS = { grade: 'Grade', core: 'Core', skin: 'Al skin', width: 'Width', length: 'Length', thickness: 'Thickness' }
-const blank = () => ({ brand: '', color_code: '', grade: '', core: '', skin: '', width: '', length: '', thickness: '', qty: '', price: '' })
+const blank = () => ({ brand: '', color_code: '', grade: '', core: '', skin: '', width: '', length: '', thickness: '', b_grade: false, qty: '', price: '' })
 
 // Read-only values are shown as text, so they don't look like fields you can type in.
 const Ro = ({ label, value, span2 }) => (
@@ -197,13 +197,13 @@ export default function QuoteForm({ customers, options, salespersons, me, initia
             <thead>
               <tr>
                 <th>#</th><th>Brand</th><th>Color code</th><th>Grade</th><th>Core</th><th>Al skin</th>
-                <th>Width</th><th>Length</th><th>Thickness</th><th>Qty (PCS)</th><th>Unit price</th><th className="r">Total M2</th><th className="r">Total (SAR)</th><th><span className="sr-only">Remove</span></th>
+                <th>Width</th><th>Length</th><th>Thickness</th><th title="Sold from B-grade stock">B-grade</th><th>Qty (PCS)</th><th>Unit price</th><th className="r">Total M2</th><th className="r">Total (SAR)</th><th><span className="sr-only">Remove</span></th>
               </tr>
             </thead>
             {lines.length === 0 ? (
               <tbody>
                 <tr>
-                  <td colSpan={14} className="lines-empty">No line items yet. Use <b>Add line</b> below to start.</td>
+                  <td colSpan={15} className="lines-empty">No line items yet. Use <b>Add line</b> below to start.</td>
                 </tr>
               </tbody>
             ) : (
@@ -214,6 +214,11 @@ export default function QuoteForm({ customers, options, salespersons, me, initia
                     <td className="c-brand" data-label="Brand">{pick(i, 'brand')}</td>
                     <td className="c-color_code" data-label="Color code">{pick(i, 'color_code')}</td>
                     {PICKS.slice(2).map((k) => <td key={k} className={`c-${k}`} data-label={LABELS[k]}>{pick(i, k)}</td>)}
+                    <td className="c-bgrade" data-label="B-grade">
+                      <input type="hidden" name="b_grade" value={l.b_grade ? '1' : ''} />
+                      <input type="checkbox" checked={!!l.b_grade} onChange={(e) => set(i, 'b_grade', e.target.checked)} aria-label={`B-grade line ${i + 1}`}
+                        title="Sold from B-grade stock (QC B-grade pieces)" style={{ width: 18, height: 18 }} />
+                    </td>
                     <td className="c-qty" data-label="Qty (PCS)"><input name="qty" type="number" inputMode="numeric" min={l.min || 0} step="1" value={l.qty} title={l.min ? `${l.min} PCS already dispatched` : undefined} onChange={(e) => set(i, 'qty', e.target.value)} aria-label={`qty line ${i + 1}`} /></td>
                     <td className="c-price" data-label="Unit price"><input name="price" type="number" inputMode="decimal" min="0" step="0.01" value={l.price} onChange={(e) => set(i, 'price', e.target.value)} aria-label={`price line ${i + 1}`} /></td>
                     <td className="num c-m2" data-label="Total M2">{calc[i]?.m2 ? money(calc[i].m2) : <span className="muted">—</span>}</td>
@@ -230,7 +235,7 @@ export default function QuoteForm({ customers, options, salespersons, me, initia
                     </td>
                   </tr>
                   <tr className="qline-desc">
-                    <td colSpan={14}>
+                    <td colSpan={15}>
                       {calc[i]?.description
                         ? <><span className="doc-ref">{calc[i].description}</span>{!calc[i].description.includes(calc[i].color_name) && calc[i].color_name && <> · {calc[i].color_name}</>} · priced per {calc[i].m2 ? 'M2' : 'piece'}</>
                         : <span className="muted">Pick a brand to build the material description.</span>}

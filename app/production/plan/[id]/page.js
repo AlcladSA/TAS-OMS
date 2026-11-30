@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation'
 
-// Production plans open as a dialog over the planning board (/production?view=ID); old /production/plan/ID links land there.
+// Old /production/plan/ID links open the production order's page.
 export default async function PlanPage({ params, searchParams }) {
   const sp = await searchParams
   const extra = new URLSearchParams(Object.entries(sp).filter(([k]) => ['ok', 'error'].includes(k)))
-  redirect(`/production?view=${(await params).id}${extra.size ? `&${extra}` : ''}`)
+  redirect(`/production/order/${(await params).id}${extra.size ? `?${extra}` : ''}`)
 }

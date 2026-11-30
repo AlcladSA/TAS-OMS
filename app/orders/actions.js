@@ -27,6 +27,7 @@ async function parseLines(fd) {
   const qtys = fd.getAll('qty')
   const prices = fd.getAll('price')
   const ids = fd.getAll('line_id')
+  const bs = fd.getAll('b_grade')
   const items = []
   for (let i = 0; i < qtys.length; i++) {
     const l = Object.fromEntries(ATTRS.map((k) => [k, cols[k][i] || '']))
@@ -43,13 +44,17 @@ async function parseLines(fd) {
     if (l.color_code && !opt?.color?.[l.color_code]) return { error: row + `"${l.color_code}" is not a valid color code.` }
     const m2 = calcM2(num(l.width), num(l.length), qty)
     const colorName = opt?.color?.[l.color_code] || null
+    // B-grade: sold from the product's -B stock (migrate-026). Sent when ticked, and on lines being edited (so it can be
+    // unticked); new normal lines leave it out.
+    const b = bs[i] === '1'
     items.push({
       line_id: ids[i] || null,
       item_no: items.length + 1,
       ...Object.fromEntries(ATTRS.map((k) => [k, l[k] || null])),
+      ...((b || ids[i]) && { b_grade: b }),
       color_name: colorName,
       uom: 'M2',
-      description: describe({ ...l, color_name: colorName }),
+      description: describe({ ...l, color_name: colorName, b_grade: b }),
       qty, m2, price,
       total: lineTotal(m2, qty, price),
     })
