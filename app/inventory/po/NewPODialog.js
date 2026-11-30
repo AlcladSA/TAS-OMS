@@ -3,14 +3,14 @@ import { Combobox, RouteDialog } from '../../ui'
 import { createPO } from '../actions'
 import LinesForm from '../LinesForm'
 
-export default function NewPODialog({ plants = [], vendors = [], materials = [], closeHref }) {
+export default function NewPODialog({ plants = [], vendors = [], materials = [], initial, closeHref }) {
   return (
     <RouteDialog
       icon="ph-shopping-cart"
       title="New Purchase Order"
       closeHref={closeHref}
     >
-      <LinesForm action={createPO} materials={materials} rate submit={{ label: 'Create PO', icon: 'ph-paper-plane-tilt', cls: 'btn btn-primary' }}>
+      <LinesForm action={createPO} materials={materials} initial={initial} rate submit={{ label: 'Create PO', icon: 'ph-paper-plane-tilt', cls: 'btn btn-primary' }}>
         <h2 className="fsec-ttl"><i className="ph ph-info" />PO Details</h2>
         <div className="po-header-row">
           <div className="fg">

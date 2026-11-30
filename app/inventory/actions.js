@@ -249,3 +249,25 @@ export async function updateCoreSettingsAction(_prev, fd) {
   const back = str(fd, 'back') || '/admin/bom'
   done(back, `Core settings for ${coreType} saved.`)
 }
+
+// ── Rejects & scrap (migrate-025): strip rejected panels, regrind plastic back into RM, sell scrap ──
+const SCRAP_DOC = { STRIP: 'Strip', REGRIND: 'Regrind', SALE: 'Scrap sale' }
+export async function postScrapDoc(_prev, fd) {
+  const me = await requireRole('manager')
+  const type = str(fd, 'type')
+  if (!SCRAP_DOC[type]) return { error: 'Unknown form.' }
+  const date = dateOf(fd)
+  if (!date) return { error: 'Pick the date, not in the future.' }
+  const store = Number(str(fd, 'store'))
+  const out = (k, storeId) => ({ material: Number(str(fd, `${k}_material`)), qty: num(str(fd, `${k}_qty`)), store: storeId })
+  const outs = type === 'STRIP' ? [out('alu', store), out('plastic', store)].filter((o) => o.qty > 0)
+    : type === 'REGRIND' ? [out('regrind', Number(str(fd, 'rm_store')))] : []
+  if (type === 'STRIP' && !outs.length) return { error: 'Type the aluminium and plastic kg you got.' }
+  const { data: no, error } = await db().rpc('post_scrap_doc', {
+    p_type: type,
+    p_head: { date, store, material: Number(str(fd, 'material')), qty: num(str(fd, 'qty')), outs, buyer: str(fd, 'buyer'), rate: num(str(fd, 'rate') || 0), note: str(fd, 'note'), by: me.full_name },
+  })
+  if (error) return { error: /Could not find the function|does not exist/.test(error.message) ? 'Run migrate-025.sql in Supabase first.' : error.message }
+  await logEvent(null, me, `${SCRAP_DOC[type]} posted`, no)
+  done('/inventory/scrap', `${no} saved.`)
+}

@@ -7,8 +7,9 @@ const blank = () => ({ material: '', qty: '', rate: '' })
 
 // PO, issue and adjustment forms: the header fields (children, from the server page) + material lines.
 // rate: PO lines also take a unit price. signed: adjustments may be negative (stock lost / found).
-export default function LinesForm({ action, materials, rate, signed, submit, title = 'Materials', children }) {
-  const [lines, setLines] = useState([blank()])
+// initial: lines to start with ([{ material, qty }], e.g. a production order's raw material shortfall).
+export default function LinesForm({ action, materials, rate, signed, submit, title = 'Materials', initial, children }) {
+  const [lines, setLines] = useState(() => (initial?.length ? initial.map((l) => ({ ...blank(), ...l })) : [blank()]))
   const byId = Object.fromEntries(materials.map((m) => [String(m.id), m]))
   const set = (i, k, v) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)))
   const options = materials.map((m) => ({ value: String(m.id), label: m.name, badge: m.code, sub: [m.category, m.uom].join(' · ') }))

@@ -24,21 +24,26 @@ export async function createPlan(_prev, fd) {
   const date = dateOf(fd)
   if (!date) return { error: 'Pick the plan date.' }
   if (!str(fd, 'line')) return { error: 'Pick the production line.' }
-  const lines = fd.getAll('item').map((id) => ({ item: Number(id), qty: num(fd.get(`qty_${id}`)) })).filter((l) => l.qty)
-  if (lines.some((l) => !(l.qty > 0) || !Number.isInteger(l.qty))) return { error: 'Planned pieces must be whole numbers above 0.' }
-  if (!lines.length) return { error: 'Enter the pieces to make on at least one item.' }
+  // row = one line per customer order (item_ / oi_ / qty_ / remark_<row>) or "stock"; one product per order.
+  const lines = fd.getAll('row').map((k) => ({
+    item: Number(fd.get(`item_${k}`)), qty: num(fd.get(`qty_${k}`)), order_item: Number(fd.get(`oi_${k}`)) || null, remark: str(fd, `remark_${k}`).slice(0, 60),
+  })).filter((l) => l.qty)
+  if (lines.some((l) => !(l.qty > 0) || !Number.isInteger(l.qty))) return { error: 'Pieces must be whole numbers above 0.' }
+  if (!lines.length) return { error: 'Enter the pieces to make on at least one line.' }
+  if (new Set(lines.map((l) => l.item)).size > 1) return { error: 'A production order makes one product: plan each product on its own order.' }
   const { data: no, error } = await db().rpc('create_plan', {
     p_head: { date, shift: str(fd, 'shift'), line: str(fd, 'line'), notes: str(fd, 'notes'), by: me.full_name }, p_lines: lines,
   })
   if (error) return err(error)
   const { data: p } = await db().from('production_plans').select('id').eq('plan_no', no).single()
-  await logEvent(null, me, 'Production planned', `${no} · ${plural(lines.length, 'item')} · ${fmt(lines.reduce((n, l) => n + l.qty, 0))} pcs`)
-  done(`/production/plan/${p.id}`, `${no} created.`)
+  await logEvent(null, me, 'Production order created', `${no} · ${plural(lines.length, 'line')} · ${fmt(lines.reduce((n, l) => n + l.qty, 0))} pcs`)
+  revalidatePath('/', 'layout')
+  done(`/production/order/${p.id}`, `${no} created. Next: issue its raw material.`)
 }
 
 // Production entry: rows item / plan_item / good_<i> / rejected_<i> / reason_<i>; RM consumption = system + actual + reason.
 export async function createProduction(_prev, fd) {
-  const me = await requireRole('manager')
+  const me = await requireRole('plant') // shift incharge (manager and admin pass too)
   const date = dateOf(fd)
   if (!date || date > today()) return { error: 'Pick the production date, not in the future.' }
   if (!str(fd, 'line')) return { error: 'Pick the production line.' }
@@ -100,6 +105,7 @@ export async function createProduction(_prev, fd) {
       settings_snapshot: snapshot,
     }
     const label = s0?.layer_name || 'the extra material line'
+    if (c.system_qty > 0 && !str(fd, `c_actual_${k}`)) return { error: `Type the actual used on ${label}, or press Same as BOM.` }
     if (!(c.actual_qty >= 0)) return { error: `Actual used on ${label} must be 0 or more.` }
     if (!c.system_qty && !c.actual_qty) continue
     if (!c.material_id) return { error: `Pick the material for ${label}.` }
@@ -155,22 +161,35 @@ export async function createProduction(_prev, fd) {
   const good = items.reduce((n, r) => n + r.good, 0)
   const scrapKg = wastage.reduce((n, w) => n + w.actual_kg, 0)
   await logEvent(null, me, 'Production entered', `${no} · ${fmt(good)} good, ${fmt(items.reduce((n, r) => n + r.rejected, 0))} rejected pcs${scrapKg ? ` · ${fmt(scrapKg)} kg scrap to the Scrap store` : ''}`)
+  if (str(fd, 'plan')) done(`/production/order/${str(fd, 'plan')}`, `${no} saved. The good pieces now wait for QC.`)
   done(`/production/dpr/${p.id}`, `${no} saved. The good pieces now wait for FG QC.`)
 }
 
 // FG QC rows: row = production_items id; pass_ / b_ / reject_ / reason_. Rows left blank are skipped.
 export async function qcProduction(_prev, fd) {
-  const me = await requireRole('manager')
+  const me = await requireRole('plant') // QC on the floor (manager and admin pass too)
   const lines = fd.getAll('row').map((id) => ({
     id: Number(id), pass: num(fd.get(`pass_${id}`) || 0), b: num(fd.get(`b_${id}`) || 0), reject: num(fd.get(`reject_${id}`) || 0), reason: str(fd, `reason_${id}`),
   })).filter((l) => l.pass || l.b || l.reject)
   if (!lines.length) return { error: 'Fill in at least one row (pass, B-grade or reject).' }
   if (lines.some((l) => l.reject > 0 && !l.reason)) return { error: 'Give the reason on every row with rejected pieces.' }
+  // The customer order lines these pieces were made for: ready pieces before QC, to say what became ready to ship.
+  const { data: made } = await db().from('production_items').select('pl:plan_items(order_item_id)').in('id', lines.map((l) => l.id))
+  const oiIds = [...new Set((made || []).map((m) => m.pl?.order_item_id).filter(Boolean))]
+  const readyNow = async () => (oiIds.length ? (await db().from('order_items').select('id, ready_qty, o:orders(quote_no)').in('id', oiIds)).data || [] : [])
+  const before = Object.fromEntries((await readyNow()).map((r) => [r.id, Number(r.ready_qty) || 0]))
   const { error } = await db().rpc('qc_production', { p_lines: lines, p_by: me.full_name })
   if (error) return err(error)
+  const ready = {}
+  for (const r of await readyNow()) {
+    const add = (Number(r.ready_qty) || 0) - (before[r.id] || 0)
+    if (add > 0) ready[r.o?.quote_no] = (ready[r.o?.quote_no] || 0) + add
+  }
+  const readyText = Object.entries(ready).map(([q, n]) => `${fmt(n)} pcs for ${q}`).join(', ')
   const t = (k) => fmt(lines.reduce((n, l) => n + l[k], 0))
   await logEvent(null, me, 'FG QC done', `${plural(lines.length, 'row')} · ${t('pass')} pass, ${t('b')} B-grade, ${t('reject')} rejected`)
-  done('/production/qc', `QC saved: ${t('pass')} pcs into FG stock${lines.some((l) => l.b) ? `, ${t('b')} as B-grade` : ''}.`)
+  const back = str(fd, 'back').startsWith('/production/order/') ? str(fd, 'back') : '/production/qc'
+  done(back, `QC saved: ${t('pass')} pcs into FG stock${lines.some((l) => l.b) ? `, ${t('b')} as B-grade` : ''}.${readyText ? ` Ready to ship: ${readyText}.` : ''}`)
 }
 
 // FG adjustment (stock count correction), from LinesForm: material = FG item id, qty = ± pieces.
@@ -279,7 +298,7 @@ export async function getOrCreateFgItem(input) {
 // Called from a plain form, so every outcome redirects with a toast (a returned { error } would be lost).
 export async function autoIssuePlan(planId, fd) {
   const me = await requireRole('manager')
-  const back = `/production?view=${planId}`
+  const back = `/production/order/${planId}`
   const { data: plan } = await db().from('production_plans')
     .select('id, plan_no, line:stores(name), items:plan_items(qty, f:fg_items(*))')
     .eq('id', planId).maybeSingle()
@@ -289,6 +308,11 @@ export async function autoIssuePlan(planId, fd) {
   if (fd?.get('rm_custom') === '1') {
     const mats = fd.getAll('rm_material')
     const qtys = fd.getAll('rm_qty')
+    // Nothing left to issue (the order already has it all on the line): it just moves on to the line.
+    if (!mats.length && fd.get('from_order') === '1') {
+      await release(planId, pendingNote(fd))
+      go(back, 'ok', `Nothing to issue: the line already has this order's raw material. It's on the line now.`)
+    }
     if (!mats.length) go(back, 'error', 'Add at least one raw material to issue, or press Reset to BOM.')
     lines = []
     for (let i = 0; i < mats.length; i++) {
@@ -315,37 +339,83 @@ export async function autoIssuePlan(planId, fd) {
   }
 
   const { data: no, error } = await db().rpc('auto_issue_plan', { p_plan_id: plan.id, p_lines: lines, p_by: me.full_name })
-  if (error) go(back, 'error', `Auto-issue failed: ${invError(error)}`)
-  if (no === 'ALREADY_STOCKED') go(back, 'ok', 'The line already has the raw material for this plan.')
-  await logEvent(null, me, 'Material auto-issued', `${no} · auto-issued to ${plan.line?.name} for ${plan.plan_no}`)
-  go(back, 'ok', `${no}: raw material issued to ${plan.line?.name}.`)
+  if (error) go(back, 'error', `Issue failed: ${invError(error)}`)
+  await release(planId, pendingNote(fd))
+  if (no === 'ALREADY_STOCKED') go(back, 'ok', `The line already has the raw material for ${plan.plan_no}: it's on the line now.`)
+  await logEvent(null, me, 'Material issued', `${no} · to ${plan.line?.name} for ${plan.plan_no}${pendingNote(fd) ? ` · ${pendingNote(fd)}` : ''}`)
+  go(back, 'ok', `${no}: raw material issued to ${plan.line?.name}. ${plan.plan_no} is on the line.`)
 }
 
-export async function deletePlan(fd) {
+// "Issue what's available" leaves material still to come; it's noted on the order.
+const pendingNote = (fd) => (fd?.get('partial') === '1' && str(fd, 'pending') ? `Waiting for RM: ${str(fd, 'pending')}`.slice(0, 200) : null)
+
+// Released to the line (migrate-024 released_at): RM issued or started anyway. Private: not a callable action.
+async function release(planId, note = null) {
+  return db().from('production_plans').update({ released_at: new Date().toISOString(), ...(note && { release_note: note }) })
+    .eq('id', planId).eq('status', 'OPEN').is('released_at', null)
+}
+
+// The line starts without the raw material issued (material coming, issued by hand), with the reason.
+export async function startPlanAnyway(fd) {
   const me = await requireRole('manager')
   const id = str(fd, 'id')
-  const rawBack = str(fd, 'back')
-  const back = rawBack.startsWith('/production') ? rawBack : '/production'
-  const { data: plan, error: findErr } = await db().from('production_plans')
-    .select('id, plan_no, items:plan_items(id)')
-    .eq('id', id).maybeSingle()
-  if (findErr) go(back, 'error', err(findErr).error)
-  if (!plan) go(back, 'error', 'Plan not found.')
+  const back = `/production/order/${id}`
+  const reason = str(fd, 'reason').slice(0, 200)
+  if (!reason) go(back, 'error', 'Give the reason the line starts without its raw material.')
+  const { data: p } = await db().from('production_plans').select('id, plan_no').eq('id', id).maybeSingle()
+  if (!p) go('/production', 'error', 'Production order not found.')
+  const { error } = await release(p.id, reason)
+  if (error) go(back, 'error', /released_at|release_note/.test(error.message) ? 'Run migrate-024.sql in Supabase first.' : error.message)
+  await logEvent(null, me, 'Production started without RM issued', `${p.plan_no} · ${reason}`)
+  go(back, 'ok', `${p.plan_no} is on the line (started without its raw material issued).`)
+}
 
-  const itemIds = (plan.items || []).map((i) => i.id)
-  if (itemIds.length) {
-    const { error: e1 } = await db().from('production_items').update({ plan_item_id: null }).in('plan_item_id', itemIds)
-    if (e1) go(back, 'error', err(e1).error)
-  }
-  const { error: e2 } = await db().from('productions').update({ plan_id: null }).eq('plan_id', plan.id)
-  if (e2) go(back, 'error', err(e2).error)
-  const { error: e3 } = await db().from('transfers').update({ plan_id: null }).eq('plan_id', plan.id)
-  if (e3) go(back, 'error', err(e3).error)
-
-  const { error: delErr } = await db().from('production_plans').delete().eq('id', plan.id)
-  if (delErr) go(back, 'error', err(delErr).error)
-
-  await logEvent(null, me, 'Production plan deleted', plan.plan_no)
+// The rest of a production order won't be made: it stops; what was made still goes through QC.
+export async function closePlanShort(fd) {
+  const me = await requireRole('plant')
+  const id = str(fd, 'id')
+  const back = `/production/order/${id}`
+  const reason = str(fd, 'reason').slice(0, 200)
+  if (!reason) go(back, 'error', 'Give the reason the rest will not be made.')
+  const { data, error } = await db().from('production_plans').update({ status: 'DONE', close_reason: reason }).eq('id', id).eq('status', 'OPEN').select('plan_no')
+  if (error) go(back, 'error', /close_reason/.test(error.message) ? 'Run migrate-024.sql in Supabase first.' : error.message)
+  if (!data?.length) go(back, 'error', 'That production order is already closed.')
+  await logEvent(null, me, 'Production order closed short', `${data[0].plan_no} · ${reason}`)
   revalidatePath('/', 'layout')
-  go(back, 'ok', `${plan.plan_no} deleted.`)
+  go(back, 'ok', `${data[0].plan_no} closed: the rest won't be made.`)
+}
+
+// Cancel a production order nothing was made on yet; it stays listed as Cancelled, with the reason. Raw material
+// already issued stays on the line (issue it back to the store by hand if needed).
+export async function cancelPlan(fd) {
+  const me = await requireRole('manager')
+  const id = str(fd, 'id')
+  const back = `/production/order/${id}`
+  const reason = str(fd, 'reason').slice(0, 200)
+  if (!reason) go(back, 'error', 'Give the reason for cancelling.')
+  const { count } = await db().from('productions').select('id', { count: 'exact', head: true }).eq('plan_id', id)
+  if (count) go(back, 'error', 'Production was already recorded on this order: use Close short instead.')
+  const { data, error } = await db().from('production_plans').update({ status: 'CANCELLED', close_reason: reason }).eq('id', id).eq('status', 'OPEN').select('plan_no')
+  if (error) go(back, 'error', /CANCELLED|check constraint/.test(error.message) ? 'Run migrate-024.sql in Supabase first.' : error.message)
+  if (!data?.length) go(back, 'error', 'Only an open production order can be cancelled.')
+  await logEvent(null, me, 'Production order cancelled', `${data[0].plan_no} · ${reason}`)
+  revalidatePath('/', 'layout')
+  go(back, 'ok', `${data[0].plan_no} cancelled.`)
+}
+
+// Cut B-grade sheets to another size (migrate-028); the offcut goes to the Scrap Yard as rejected panels.
+export async function cutFg(_prev, fd) {
+  const me = await requireRole('manager')
+  const date = dateOf(fd)
+  if (!date || date > today()) return { error: 'Pick the date, not in the future.' }
+  const head = {
+    date, store: Number(str(fd, 'store')), item: Number(str(fd, 'item')), sheets: num(str(fd, 'sheets')), pieces: num(str(fd, 'pieces')),
+    width: num(str(fd, 'width')), length: num(str(fd, 'length')), a_grade: str(fd, 'result') === 'A', note: str(fd, 'note'), by: me.full_name,
+  }
+  if (!head.store) return { error: 'Pick the FG store.' }
+  if (!head.item) return { error: 'Pick the B-grade sheet to cut.' }
+  const { data: no, error } = await db().rpc('cut_fg', { p_head: head })
+  if (error) return { error: /Could not find the function|does not exist/.test(error.message) ? 'Run migrate-028.sql in Supabase first.' : error.message }
+  await logEvent(null, me, 'B-grade cut to size', `${no} · ${head.sheets} sheet(s) → ${head.pieces} pcs ${head.width} x ${head.length} (${head.a_grade ? 'A' : 'B'}-grade)`)
+  done('/production/fg/cut', `${no} saved.`)
 }

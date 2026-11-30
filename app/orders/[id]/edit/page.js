@@ -34,6 +34,7 @@ export default async function EditOrder({ params }) {
         notes: o.notes || '',
         lines: o.items.map((it) => ({
           ...Object.fromEntries(ATTRS.map((k) => [k, it[k] == null ? '' : String(it[k])])),
+          b_grade: !!it.b_grade,
           id: String(it.id),
           min: Number(it.dispatched_qty || 0),
           locked: locked.has(it.id) || Number(it.dispatched_qty) > 0,

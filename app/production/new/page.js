@@ -1,10 +1,6 @@
 import { redirect } from 'next/navigation'
 
-export const metadata = { title: 'New Production Plan' }
-
-export default async function NewPlanPage({ searchParams }) {
-  const sp = await searchParams
-  const q = new URLSearchParams(sp)
-  q.set('new', '1')
-  redirect(`/production?${q.toString()}`)
+// Old "New plan" links: production orders are created from Production (Create production order on a product).
+export default function NewPlanPage() {
+  redirect('/production')
 }

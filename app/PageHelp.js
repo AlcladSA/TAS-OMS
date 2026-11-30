@@ -30,17 +30,25 @@ export const HELP = {
     icon: 'ph-arrows-left-right', text: 'Raw material transfers from main storage to a production line. Issues are created automatically when entering shift output (DPR) or auto-issuing for a plan.',
     steps: ['Materials are auto-issued when entering shift DPR or clicking Auto-issue on a plan', 'Use New issue only for ad-hoc manual transfers', 'The list below shows all manual and automatic issues with full audit trail'],
   },
+  scrap: {
+    icon: 'ph-recycle', text: 'Rejected pieces from production and QC come into the Scrap Yard by themselves, in sqm per grade. Strip them, regrind the plastic back into raw material, and sell the scrap.',
+    steps: ['Strip rejects: type the sqm taken and the aluminium and plastic kg you got', 'Regrind: type the kg given and the kg got back; it goes into the RM store', 'Scrap sale: buyer, kg and rate'],
+  },
+  'fg-cut': {
+    icon: 'ph-scissors', text: 'Cut B-grade sheets to another size. The pieces go into finished goods stock; what is left over goes to the Scrap Yard as rejected panels.',
+    steps: ['Pick the B-grade sheet and how many sheets you cut', 'Type the new size and how many pieces you got', 'Choose A-grade if the cut took the mark away, then Save cut'],
+  },
   adjust: {
     icon: 'ph-sliders-horizontal', text: 'Fix the stock when a count shows a difference. Use a minus sign for stock that is missing or damaged.',
     steps: ['Choose the store and write the reason', 'Choose the material and type + or − quantity', 'Press Post adjustment'],
   },
   plan: {
-    icon: 'ph-calendar-check', text: 'Plan what a line makes in one shift to fulfill customer orders.',
-    steps: ['Press New Plan', 'Choose the line, shift and date', 'Type how many pieces to make for open orders', 'Press Create production plan'],
+    icon: 'ph-factory', text: 'One production order makes one product, for one or more customer orders. Open it to issue RM, enter production and check QC.',
+    steps: ['Press Create production order on a product', 'Choose the line, shift and date, and the pieces for each customer order', 'Open the order: Issue RM, then Enter production, then QC', 'Print day’s plan gives the floor that day’s sheet'],
   },
   dpr: {
     icon: 'ph-gear-six', text: 'At the end of every shift, enter what each line made.',
-    steps: ['Press Enter production (or open the plan)', 'Type good and rejected pieces', 'Type the raw material used', 'Press Save production — good pieces then wait to be checked'],
+    steps: ['Press Enter production (or open the plan)', 'Type good and rejected pieces', 'Type the raw material really used (or press Same as BOM)', 'Press Save production — good pieces then wait to be checked'],
   },
   qc: {
     icon: 'ph-seal-check', text: 'Check new pieces before they go into the finished goods store.',

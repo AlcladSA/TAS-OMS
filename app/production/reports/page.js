@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { db, fetchAll, requireRole } from '@/lib/server'
+import { db, fetchAll, requireRole, rpcAll } from '@/lib/server'
 import { invMasters, storeLabel } from '@/lib/inventory'
 import { SHIFTS, prodMissing } from '@/lib/production'
 import { day, money, qty, today } from '@/lib/tas'
@@ -37,7 +37,7 @@ export default async function Reports({ searchParams }) {
         .gte('move_date', from)
         .lte('move_date', to)
     ).catch(() => []),
-    db().rpc('stock_summary', { p_from: to, p_to: to, p_plant: null, p_store: null }),
+    rpcAll('stock_summary', { p_from: to, p_to: to, p_plant: null, p_store: null }),
     db()
       .from('production_consumptions')
       .select('*, p:productions!inner(id, prod_date, shift, dpr_no, by_name, line:stores(id, name, plant_code)), m:materials!material_id(id, code, name, uom, cost_price), sm:materials!suggested_mat_id(id, code, name)')

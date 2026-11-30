@@ -29,7 +29,7 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref }) {
         </Link>
       )}
       {dpr.plan && (
-        <Link prefetch={false} href={`/production?view=${dpr.plan.id}`} className="btn btn-ghost">
+        <Link prefetch={false} href={`/production/order/${dpr.plan.id}`} className="btn btn-ghost">
           <i className="ph ph-calendar-check" />View {dpr.plan.plan_no}
         </Link>
       )}

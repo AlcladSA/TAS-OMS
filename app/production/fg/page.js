@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { requireRole } from '@/lib/server'
 import { invMasters, storeLabel } from '@/lib/inventory'
 import { fgAsMaterials, fgItems, fgPosition, fgReport, prodMissing } from '@/lib/production'
@@ -50,6 +51,7 @@ export default async function FGStock({ searchParams }) {
           </div>
 
           <div className="tbl-filters d-flex ai-c gap-8 f-wrap">
+            <Link prefetch={false} href="/production/fg/cut" className="btn btn-ghost btn-sm"><i className="ph ph-scissors" />Cut B-grade</Link>
 
             <Modal
               title="Load FG opening stock"
