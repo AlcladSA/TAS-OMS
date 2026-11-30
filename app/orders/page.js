@@ -144,7 +144,7 @@ export default async function Orders({ searchParams }) {
                 aria-label={filter ? `Filter: ${filter.label}` : 'More filters'}
               >
                 <i className="ph ph-funnel" />
-                <span className="q-label">{filter?.label || 'More filters'}</span>
+                {filter && <span className="q-label">{filter.label}</span>}
                 <i className="ph ph-caret-down q-caret" />
               </summary>
               <div className="dl-list">
@@ -223,10 +223,10 @@ export default async function Orders({ searchParams }) {
             </form>
             {boss && (
               <>
-                <a className="btn btn-ghost btn-sm" href={`/admin/export/orders?${exportParams}`}>
-                  <i className="ph ph-download-simple" />Export
+                <a className="btn btn-ghost btn-sm ic-only" title="Export CSV" aria-label="Export CSV" href={`/admin/export/orders?${exportParams}`}>
+                  <i className="ph ph-download-simple" /><span>Export</span>
                 </a>
-                <DriveSyncButton label="Drive Sync" />
+                <DriveSyncButton label="Drive Sync" cls="btn btn-ghost btn-sm ic-only" />
               </>
             )}
             {can(me, 'sales') && (

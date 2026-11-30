@@ -5,11 +5,13 @@ import { day, dmy, money, qty } from '@/lib/tas'
 import { PrintButton, RouteDialog } from '../../ui'
 import Slip from '../../inventory/Slip'
 import { SCRAP_TYPES } from '@/lib/bom'
+import { Fm09Card, Fm09Print } from './Fm09'
 
 // "1500 × 850 mm" for a rejected row cut to another size, else ''.
 const rejSize = (i) => (i.reject_width || i.reject_length ? `${qty(i.reject_width)} × ${qty(i.reject_length)} mm` : '')
 
-export default function DprDialog({ dpr, used, wastage = [], s, closeHref }) {
+// insp: the FM/09 online / final inspection (migrate-035), null before it runs.
+export default function DprDialog({ dpr, used, wastage = [], s, closeHref, insp = null }) {
   if (!dpr) return null
   dpr.items?.sort((a, b) => a.id - b.id)
   const open = dpr.items?.filter((i) => !i.qc_at && i.good_qty > 0).length
@@ -24,8 +26,9 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref }) {
     <>
       
       {open > 0 && (
-        <Link prefetch={false} href="/production/qc" className="btn btn-primary">
-          <i className="ph ph-seal-check" />Check these pieces
+        // Pieces are checked on FG QC only; this just takes you there (filtered to its production order).
+        <Link prefetch={false} href={dpr.plan ? `/production/qc?plan=${dpr.plan.id}` : '/production/qc'} className="btn btn-success">
+          <i className="ph ph-seal-check" />Check on FG QC
         </Link>
       )}
       {dpr.plan && (
@@ -178,6 +181,11 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref }) {
                           <td data-label="Material">
                             <span className="mat-name">{c.m?.name || c.material_id}</span>
                             {c.m?.code && <span className="mat-sub">{c.m.code}</span>}
+                            {(() => {
+                              // The batches it came from (migrate-032 / 034): the DPR's stock use of this material.
+                              const bs = (used || []).filter((u) => u.material_id === c.material_id && u.batch_no)
+                              return bs.length > 0 && <span className="mat-sub">Batch: {bs.map((u) => `${u.batch_no === 'OPENING' ? 'Opening' : u.batch_no} ${qty(-u.qty)}`).join(' · ')}</span>
+                            })()}
                             {c.sm?.code && c.sm.code !== c.m?.code && (
                               <span className="muted text-xs block">Suggested: {c.sm.code}</span>
                             )}
@@ -287,6 +295,9 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref }) {
             </div>
           </div>
         )}
+
+        {/* ── FM/09 online / final inspection ── */}
+        <Fm09Card dpr={dpr} used={used} insp={insp} />
       </div>
 
       {/* Printable Slip: visible only when printed */}
@@ -324,6 +335,7 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref }) {
           notes={dpr.notes}
           signs={['Shift Incharge', 'Production Manager']}
         />
+        <Fm09Print dpr={dpr} used={used} insp={insp} s={s} />
       </div>
     </RouteDialog>
   )

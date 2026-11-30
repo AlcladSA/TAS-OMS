@@ -1,8 +1,36 @@
 'use client'
+import { useState } from 'react'
 import Link from 'next/link'
 import { can, money, qty } from '@/lib/tas'
-import { approvePO, rejectPO } from '../actions'
-import { Modal, ModalFoot } from '../../ui'
+import { approvePO, closePO, rejectPO } from '../actions'
+import { Combobox, Modal, ModalFoot } from '../../ui'
+
+// Why a PO is closed before everything arrived: pick one, or Other to type it.
+const CLOSE_REASONS = [
+  'Supplier short-shipped, rest cancelled',
+  'Received enough, rest not needed',
+  "Supplier can't supply the rest",
+  'Rest will come on a new PO',
+  'Price or terms changed',
+]
+
+export function CloseReason({ id }) {
+  const [pick, setPick] = useState(CLOSE_REASONS[0])
+  const other = pick === 'other'
+  return (
+    <>
+      <div className="fg">
+        <label htmlFor={id}>Reason <span className="req">*</span></label>
+        <Combobox id={id} value={pick} onChange={(v) => setPick(v || CLOSE_REASONS[0])} wide
+          options={[...CLOSE_REASONS.map((r) => ({ value: r, label: r })), { value: 'other', label: 'Other', sub: 'Type the reason yourself' }]} />
+      </div>
+      {other
+        ? <div className="fg mt-10"><label htmlFor={`${id}-other`}>Type the reason <span className="req">*</span></label>
+            <textarea id={`${id}-other`} name="reason" rows={2} required autoFocus placeholder="Why the rest won't come…" /></div>
+        : <input type="hidden" name="reason" value={pick} />}
+    </>
+  )
+}
 
 export default function POActions({ po, me, back, receiveHref, qcHref }) {
   const pendingQty = Number(po.pending_qty || 0)
@@ -28,7 +56,8 @@ export default function POActions({ po, me, back, receiveHref, qcHref }) {
             icon="ph-x-circle"
             label="Reject"
             btnIcon="ph-x-circle"
-            btnClass="btn btn-danger btn-sm"
+            ariaLabel={`Reject ${po.po_no}`}
+            btnClass="btn btn-danger btn-sm ic-only"
             size="small"
           >
             <form action={rejectPO}>
@@ -48,13 +77,14 @@ export default function POActions({ po, me, back, receiveHref, qcHref }) {
             icon="ph-seal-check"
             label="Approve"
             btnIcon="ph-check-circle"
-            btnClass="btn btn-success btn-sm"
+            ariaLabel={`Approve ${po.po_no}`}
+            btnClass="btn btn-success btn-sm ic-only"
             size="small"
           >
             <form action={approvePO}>
               {Hidden}
               <div className="modal-body">
-                <p>Approve purchase order <b>{po.po_no}</b> for <b><bdi>{po.vendor_name}</bdi></b> worth <b>SAR {money(po.value)}</b>?</p>
+                <p>Approve purchase order <b>{po.po_no}</b> for <b><bdi>{po.vendor_name}</bdi></b> worth <b>{po.currency || 'SAR'} {money(po.value)}</b>?</p>
                 <p className="muted text-sm">Once approved, incoming goods can be received and checked into stock.</p>
               </div>
               <ModalFoot label="Approve PO" icon="ph-check-circle" cls="btn-success" />
@@ -63,18 +93,47 @@ export default function POActions({ po, me, back, receiveHref, qcHref }) {
         </>
       )}
 
-      {/* 2. Approved Actions: Receive Goods */}
+      {/* 2. Approved actions: GRN */}
       {isApproved && pendingQty > 0 && (
         <Link
           prefetch={false}
           href={receiveHref}
           scroll={false}
           className="btn btn-primary btn-sm"
-          title="Receive incoming materials for this PO"
+          title="GRN: receive the goods of this PO"
         >
           <i className="ph ph-truck" />
-          <span>Receive Goods</span>
+          <span>GRN</span>
         </Link>
+      )}
+
+      {/* 2b. Close: part received and the rest won't come (e.g. 2,000 kg ordered, 1,500 kg arrived) */}
+      {isApproved && pendingQty > 0 && can(me, 'manager') && (
+        <Modal
+          title={`Close ${po.po_no}`}
+          icon="ph-prohibit"
+          label="Close"
+          ariaLabel={`Close ${po.po_no}: stop waiting for the rest`}
+          btnIcon="ph-prohibit"
+          btnClass="btn btn-ghost btn-sm"
+          size="small"
+        >
+          <form action={closePO}>
+            {Hidden}
+            <div className="modal-body">
+              <p>Stop waiting for what hasn&apos;t arrived. What was received stays in stock; no more GRNs can be made on this PO.</p>
+              <ul className="text-sm" style={{ paddingLeft: 18, margin: "6px 0 12px" }}>
+                {(po.items || []).filter((i) => Number(i.pending_qty) > 0).map((i) => (
+                  <li key={i.id}>
+                    <b>{i.m?.name || i.m?.code}</b>: ordered {qty(i.qty)}, received {qty(i.received_qty)} → <b>{qty(i.pending_qty)} {i.m?.uom}</b> won&apos;t come
+                  </li>
+                ))}
+              </ul>
+              <CloseReason id={`close-${po.id}`} />
+            </div>
+            <ModalFoot label="Close PO" icon="ph-prohibit" cls="btn-danger" />
+          </form>
+        </Modal>
       )}
 
       {/* 3. Awaiting QC Check */}

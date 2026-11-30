@@ -3,9 +3,9 @@ import { requireRole } from '@/lib/server'
 import { invMasters, storeLabel } from '@/lib/inventory'
 import { fgAsMaterials, fgItems, fgPosition, fgReport, prodMissing } from '@/lib/production'
 import { day, money, qty, today } from '@/lib/tas'
-import { Combobox, DateRange, FileDrop, Modal, ModalFoot } from '../../ui'
-import { importFgOpening, postFgAdjustment } from '../actions'
-import LinesForm from '../../inventory/LinesForm'
+import { DateRange, FileDrop, FilterSelect, IntentLink, LinkBusy, Modal, ModalFoot } from '../../ui'
+import { importFgOpening } from '../actions'
+import FgMoveModal from './FgMoveModal'
 import ProdTabs from '../ProdTabs'
 
 export const metadata = { title: 'Finished Goods Stock' }
@@ -17,6 +17,7 @@ export default async function FGStock({ searchParams }) {
     requireRole('manager'), prodMissing(), invMasters(), fgReport(sp), fgItems(), fgPosition(),
   ])
   const fgStores = stores.filter((s) => s.type === 'FG')
+  const fgMaterials = fgAsMaterials(items)
   const m2 = (r, k) => money(Number(r[k]) * Number(r.m2_per_pc))
   const total = (k) => rows.reduce((n, r) => n + Number(r[k]), 0)
 
@@ -36,13 +37,18 @@ export default async function FGStock({ searchParams }) {
       )}
 
       <div className="card">
-        {/* ── Card Header: Title & Actions Toolbar ── */}
+        {/* ── Card Header: FG Inward/Outward & Actions Toolbar ── */}
         <div className="tbl-top f-wrap gap-12">
           <div className="d-flex ai-c gap-8 f-wrap">
-            <h2 className="tbl-ttl m-0">
-              <i className="ph ph-stack" />Finished Goods Stock
-              <span className="badge b-none">{rows.length}</span>
-            </h2>
+            <IntentLink href="/production/fg/moves?dir=in" className="btn btn-ghost btn-sm">
+              <LinkBusy /><i className="ph ph-sign-in" />Inwards
+            </IntentLink>
+            <FgMoveModal kind="in" fgStores={fgStores} fgMaterials={fgMaterials} />
+            <IntentLink href="/production/fg/moves?dir=out" className="btn btn-ghost btn-sm">
+              <LinkBusy /><i className="ph ph-sign-out" />Outwards
+            </IntentLink>
+            <FgMoveModal kind="out" fgStores={fgStores} fgMaterials={fgMaterials} />
+            <span className="badge b-none">{rows.length} {rows.length === 1 ? 'row' : 'rows'}</span>
             {rows.length > 0 && (
               <span className="badge b-blue fw6">
                 {qty(total('closing'))} pcs · {money(rows.reduce((n, r) => n + r.closing * r.m2_per_pc, 0))} M²
@@ -50,13 +56,13 @@ export default async function FGStock({ searchParams }) {
             )}
           </div>
 
-          <div className="tbl-filters d-flex ai-c gap-8 f-wrap">
+          <div className="d-flex ai-c gap-8 f-wrap">
             <Link prefetch={false} href="/production/fg/cut" className="btn btn-ghost btn-sm"><i className="ph ph-scissors" />Cut B-grade</Link>
 
             <Modal
               title="Load FG opening stock"
               icon="ph-upload-simple"
-              label="Opening stock (CSV)"
+              label="Opening stock"
               btnIcon="ph-upload-simple"
               btnClass="btn btn-ghost btn-sm"
             >
@@ -85,66 +91,27 @@ export default async function FGStock({ searchParams }) {
               </form>
             </Modal>
 
-            <Modal
-              title="FG Stock Adjustment"
-              icon="ph-sliders-horizontal"
-              label="Adjust stock"
-              btnIcon="ph-sliders-horizontal"
-              btnClass="btn btn-ghost btn-sm"
-              size="large"
-            >
-              <div className="modal-body">
-                <LinesForm
-                  action={postFgAdjustment}
-                  materials={fgAsMaterials(items)}
-                  signed
-                  title="FG items (pieces)"
-                  submit={{ label: 'Post FG adjustment', icon: 'ph-check', cls: 'btn btn-primary' }}
-                >
-                  <div className="fgrid-2 mb-12">
-                    <div className="fg">
-                      <label htmlFor="store">FG store <span className="req">*</span></label>
-                      <Combobox
-                        id="store"
-                        name="store"
-                        defaultValue={fgStores.length === 1 ? String(fgStores[0].id) : ''}
-                        placeholder="Select FG store…"
-                        required
-                        requiredMsg="Choose an FG store."
-                        wide
-                        options={fgStores.map((s) => ({
-                          value: String(s.id),
-                          label: storeLabel(s),
-                          badge: s.type,
-                        }))}
-                      />
-                    </div>
-                    <div className="fg"><label htmlFor="date">Date</label><input id="date" name="date" type="date" defaultValue={today()} max={today()} required /></div>
-                    <div className="fg full"><label htmlFor="reason">Reason <span className="req">*</span></label><input id="reason" name="reason" required placeholder="Stock count difference, damaged in store…" /></div>
-                  </div>
-                </LinesForm>
-              </div>
-            </Modal>
+            <FgMoveModal kind="adjust" fgStores={fgStores} fgMaterials={fgMaterials} />
           </div>
         </div>
 
         {/* ── Cohesive Filter Bar integrated inside the Card ── */}
         {/* Same filter row as Raw material: store, search, period, Export */}
         <form action="/production/fg" className="tbl-filters fg-filters">
-          <select name="store" defaultValue={p.store} aria-label="Filter by store" className="flt-sel">
+          <FilterSelect key={String(p.store || '')} name="store" defaultValue={p.store} aria-label="Filter by store" className="flt-sel">
             <option value="">All FG stores</option>
             {fgStores.map((s) => <option key={s.id} value={s.id}>{storeLabel(s)}</option>)}
-          </select>
+          </FilterSelect>
 
           <div className="sw">
             <i className="ph ph-magnifying-glass" />
-            <input className="tsearch" name="q" defaultValue={p.q} placeholder="Item code, color or size…" aria-label="Search finished goods" />
+            <input key={String(p.q || '')} className="tsearch" name="q" defaultValue={p.q} placeholder="Item code, color or size…" aria-label="Search finished goods" />
           </div>
 
           <DateRange from={p.from} to={p.to} />
 
-          <a className="btn btn-ghost btn-sm" href={`/production/fg/export?${p.qs}`}>
-            <i className="ph ph-download-simple" />Export
+          <a className="btn btn-ghost btn-sm" title="Export CSV" href={`/production/fg/export?${p.qs}`}>
+            <i className="ph ph-download-simple" />Export CSV
           </a>
 
           {(p.q || p.store) && (

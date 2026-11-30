@@ -49,7 +49,7 @@ export default async function Activity({ searchParams }) {
           <DateRange from={filters.from} to={filters.to} />
           <button className="btn btn-ghost btn-sm"><i className="ph ph-funnel" />Filter</button>
           {Object.keys(filters).length > 0 && <Link prefetch={false} className="btn btn-ghost btn-sm neutral" href="/admin/activity"><LinkBusy />Clear</Link>}
-          <a className="btn btn-ghost btn-sm" href={`/admin/export/activity?${new URLSearchParams(filters)}`}><i className="ph ph-download-simple" />Export</a>
+          <a className="btn btn-ghost btn-sm ic-only" title="Export CSV" aria-label="Export CSV" href={`/admin/export/activity?${new URLSearchParams(filters)}`}><i className="ph ph-download-simple" /><span>Export</span></a>
         </form>
       </div>
       {error && <div className="banner error" style={{ margin: '0 20px 16px' }} title={error.message}><i className="ph ph-warning-circle" />Couldn't load the activity log. Press Refresh to try again.</div>}

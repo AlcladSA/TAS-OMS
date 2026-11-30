@@ -1,5 +1,6 @@
 // Printable PO / GRN / issue slip on the letterhead, using the same A4 .doc styles as the sales documents.
 // meta: [[label, value]]; party: [[heading, [lines]]]; rows: arrays of cells, first column left-aligned.
+// foot: one row of cells, or several rows (subtotal, VAT, total…).
 export default function Slip({ s, fno, title, meta, party = [], heads, rows, foot, notes, signs }) {
   const C = s.company
   return (
@@ -29,7 +30,7 @@ export default function Slip({ s, fno, title, meta, party = [], heads, rows, foo
           {rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}
           {Array.from({ length: Math.max(0, 8 - rows.length) }, (_, i) => <tr key={`b${i}`}>{heads.map((h) => <td key={h} />)}</tr>)}
         </tbody>
-        {foot && <tfoot><tr>{foot.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr></tfoot>}
+        {foot && <tfoot>{(Array.isArray(foot[0]) ? foot : [foot]).map((r, i) => <tr key={i}>{r.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tfoot>}
       </table>
       {notes && <div className="terms">Notes: {notes}</div>}
       <div className="sign">

@@ -20,12 +20,14 @@ export default function MasterFields({ cfg, row, people, lists }) {
     <div className="fgrid-2">
       {cfg.cols.map((c) => {
         const id = `${c}-${key}`
-        const req = cfg.required.includes(c)
+        const isAutoCode = c === 'code' && !row && Boolean(cfg.autoCode)
+        const req = cfg.required.includes(c) && !isAutoCode
         const pick = cfg.options?.[c] || lists?.[c]
         return (
           <div className={`fg${WIDE.includes(c) ? ' full' : ''}`} key={c}>
             <label htmlFor={id}>
               {label(c)}{c === 'credit_limit' && <span className="hint"> — SAR incl. VAT, blank = no limit</span>} {req && <span className="req">*</span>}
+              {isAutoCode && <span className="hint"> (auto-assigned)</span>}
             </label>
             {pick ? (
               <select id={id} name={c} defaultValue={row ? row[c] ?? '' : cfg.defaults?.[c] ?? ''} required={req}>
@@ -33,12 +35,14 @@ export default function MasterFields({ cfg, row, people, lists }) {
                 {pick.map((v) => <option key={v} value={v}>{cfg.labels?.[c]?.[v] || v}</option>)}
               </select>
             ) : (
-              <input id={id} name={c} defaultValue={row ? row[c] ?? '' : cfg.defaults?.[c] ?? ''} required={req}
+              <input id={id} name={c} defaultValue={row ? row[c] ?? '' : isAutoCode ? cfg.autoCode : cfg.defaults?.[c] ?? ''}
+                placeholder={isAutoCode ? cfg.autoCode : undefined} required={req}
                 {...((cfg.numbers || []).includes(c) && { type: 'number', inputMode: 'decimal', min: 0, step: 'any' })} {...TYPES[c]} />
             )}
           </div>
         )
       })}
+      {!row && cfg.autoCode && <input type="hidden" name="auto_code" value={cfg.autoCode} />}
       {people && (
         <div className="fg">
           <label htmlFor={`sp-${key}`}>Assigned salesperson</label>

@@ -41,8 +41,8 @@ export default async function Items() {
         <div className="tbl-top">
           <h2 className="tbl-ttl"><i className="ph ph-cube" />Item master <span className="hint">one list per column; quotes combine them</span></h2>
           <div className="tbl-filters">
-            <a className="btn btn-ghost btn-sm" href="/admin/export/items" title="Export all item lists as CSV"><i className="ph ph-download-simple" />Export CSV</a>
-            <Modal title="Bulk Upload / Update Items" icon="ph-upload-simple" label="Bulk Upload / Update" btnIcon="ph-upload-simple" btnClass="btn btn-ghost btn-sm">
+            <a className="btn btn-ghost btn-sm ic-only" href="/admin/export/items" title="Export all item lists as CSV" aria-label="Export all item lists as CSV"><i className="ph ph-download-simple" /><span>Export CSV</span></a>
+            <Modal title="Bulk Upload / Update Items" icon="ph-upload-simple" label="Bulk upload" ariaLabel="Bulk upload or update" btnIcon="ph-upload-simple" btnClass="btn btn-ghost btn-sm ic-only">
               <form action={importItemLists}>
                 <div className="modal-body">
                   <p><b>Add or update item lists in bulk</b> (Brands, Colors, Grades, Cores, Sizes, UoM).</p>

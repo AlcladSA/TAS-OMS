@@ -274,7 +274,8 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
                           {isDispatched ? 'Dispatched' : Number(it.dispatched_qty) > 0 ? 'Partial' : Number(it.ready_qty) > 0 ? 'Ready' : 'Not yet'}
                         </span>
                         {editPlant && !isDispatched && balance - readyOf(it) > 0 && (
-                          <MarkReadyModal lines={[it]} back={back} label={readyOf(it) > 0 ? '+ Ready' : 'Ready'} btnClass="btn btn-ghost btn-sm" />
+                          <MarkReadyModal lines={[it]} back={back} label={readyOf(it) > 0 ? 'Add ready' : 'Ready'} ariaLabel={readyOf(it) > 0 ? 'Add ready' : 'Mark ready'}
+                            icon={readyOf(it) > 0 ? 'ph-plus' : 'ph-check-circle'} btnClass={`btn btn-ghost btn-sm${readyOf(it) > 0 ? ' ic-only' : ''}`} />
                         )}
                       </div>
                     </td>
@@ -328,7 +329,7 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
                           <PiAction o={act} batch={actBatch[b.id]} back={back} autoOpen={String(openBatchPi) === String(b.id)} />
                         )}
                         {approved && b.pi_no && !b.tax_invoice_path && can(me, 'accounts') && (
-                          <TaxAction o={act} b={actBatch[b.id]} back={back} label="Upload Invoice" />
+                          <TaxAction o={act} b={actBatch[b.id]} back={back} label="Invoice" />
                         )}
                       </div>
                       {b.pi_no && <div className="muted text-sm"><span className="doc-ref">{b.pi_no}</span> · {day(b.pi_date)}</div>}

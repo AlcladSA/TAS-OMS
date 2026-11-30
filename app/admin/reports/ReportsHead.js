@@ -54,7 +54,7 @@ export default function ReportsHead({ tab, p, exports = [], periodless }) {
                 ))}
                 <div style={{ borderTop: '1px solid var(--border)', margin: '4px 0' }} />
                 <div style={{ padding: '4px 6px' }}>
-                  <DriveSyncButton label="Sync Month CSV to Drive" />
+                  <DriveSyncButton label="Sync to Drive" />
                 </div>
               </div>
             </details>

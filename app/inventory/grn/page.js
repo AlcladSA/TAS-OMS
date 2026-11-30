@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation'
 
 export async function generateMetadata({ searchParams }) {
   const sp = await searchParams
-  if (sp.new || sp.po) return { title: 'Receive Goods' }
-  return { title: 'Goods Received (GRN)' }
+  if (sp.new || sp.po) return { title: 'New GRN' }
+  return { title: 'GRN' }
 }
 
 export default async function GRNList({ searchParams }) {

@@ -10,14 +10,16 @@ import { ShipAction } from '../orders/OrderActions'
 // Plant lines: tick lines (from one order or several) and mark them ready together, or one at a time; ship ready lines
 // (one order per Delivery Order) without going to Orders.
 const TAB_NAMES = {
+  make: 'To make',
   open: 'Open',
-  ready: 'Ready',
+  ready: 'To ship',
   pending: 'Pending',
   partial: 'Partial',
   done: 'Dispatched',
 }
 
-export default function PlantClient({ rows, isOpen, here, tab = 'open', counts = {} }) {
+// tabHref: each toggle's link, keeping the search (the empty state's "View To ship" uses it).
+export default function PlantClient({ rows, isOpen, here, tab = 'make', counts = {}, tabHref = {} }) {
   const [selectedIds, setSelectedIds] = useState(() => new Set())
 
   // Lines that can still take ready pieces.
@@ -185,13 +187,15 @@ export default function PlantClient({ rows, isOpen, here, tab = 'open', counts =
                         <MarkReadyModal
                           lines={[it]}
                           back={here}
-                          label={rQty > 0 ? 'Add ready' : 'Mark ready'}
-                          btnClass={`btn btn-sm ${isReady ? 'btn-ghost' : 'btn-success'}`}
+                          // Pending: green "Ready". Pieces already ready: a + icon (tooltip "Add ready") beside the Ship button.
+                          label={rQty > 0 ? 'Add ready' : 'Ready'}
+                          ariaLabel={rQty > 0 ? 'Add ready' : 'Mark ready'}
+                          icon={rQty > 0 ? 'ph-plus' : 'ph-check-circle'}
+                          btnClass={`btn btn-sm ${rQty > 0 ? 'btn-ghost ic-only' : 'btn-success'}`}
                         />
                       )}
                       {isOpen && isReady && (
-                        <ShipAction o={o} lines={readyByOrder[it.order_id]} back={here} size=" btn-sm"
-                          label={`Ship ${int(readyByOrder[it.order_id].reduce((n, r) => n + Math.min(readyOf(r), balanceOf(r)), 0))} PCS`} />
+                        <ShipAction o={o} lines={readyByOrder[it.order_id]} back={here} size=" btn-sm" />
                       )}
                     </div>
                   </td>
@@ -214,7 +218,7 @@ export default function PlantClient({ rows, isOpen, here, tab = 'open', counts =
               )}
             </p>
             {otherPopulated && (
-              <Link prefetch={false} href={`/dispatch?tab=${otherPopulated[0]}`} className="btn btn-ghost btn-sm">
+              <Link prefetch={false} href={tabHref[otherPopulated[0]] || `/dispatch?tab=${otherPopulated[0]}`} className="btn btn-ghost btn-sm">
                 View {TAB_NAMES[otherPopulated[0]]} ({otherPopulated[1]}) →
               </Link>
             )}

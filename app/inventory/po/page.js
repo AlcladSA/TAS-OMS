@@ -16,7 +16,7 @@ import NewGRNDialog from '../grn/NewGRNDialog'
 export async function generateMetadata({ searchParams }) {
   const sp = await searchParams
   if (sp.new) return { title: 'New Purchase Order' }
-  if (sp.receive) return { title: 'Receive Goods' }
+  if (sp.receive) return { title: 'New GRN' }
   if (/^\d+$/.test(sp.view_grn || '')) {
     const { data } = await db().from('grns').select('grn_no').eq('id', sp.view_grn).maybeSingle()
     if (data?.grn_no) return { title: { absolute: data.grn_no } }
@@ -25,14 +25,17 @@ export async function generateMetadata({ searchParams }) {
     const { data } = await db().from('purchase_orders').select('po_no').eq('id', sp.view).maybeSingle()
     if (data?.po_no) return { title: { absolute: data.po_no } }
   }
-  return { title: sp.tab === 'grn' ? 'Goods Received (GRN)' : 'RM Purchase' }
+  return { title: sp.tab === 'grn' ? 'GRN' : 'RM Purchase' }
 }
 
 const LIMIT = 200
+// Open = still needs something (approval, or goods to come). Fully received, closed and rejected POs are in All.
+// The old status links (?show=APPROVED / CLOSED / REJECTED) still filter, they just have no toggle.
 const SHOWS = {
   open: ['PENDING', 'APPROVED'],
   PENDING: ['PENDING'],
   to_receive: ['APPROVED'],
+  all: ['PENDING', 'APPROVED', 'CLOSED', 'REJECTED'],
   APPROVED: ['APPROVED'],
   CLOSED: ['CLOSED'],
   REJECTED: ['REJECTED'],
@@ -40,17 +43,15 @@ const SHOWS = {
 
 const PO_TABS = [
   ['open', 'Open'],
-  ['PENDING', 'Pending approval'],
-  ['to_receive', 'To Receive'],
-  ['APPROVED', 'Approved'],
-  ['CLOSED', 'Closed'],
-  ['REJECTED', 'Rejected'],
+  ['PENDING', 'To approve'],
+  ['to_receive', 'To receive'],
+  ['all', 'All'],
 ]
 
 export default async function POList({ searchParams }) {
   const sp = await searchParams
   const isGrn = sp.tab === 'grn'
-  const show = SHOWS[sp.show] ? sp.show : (isGrn ? (sp.show === 'all' ? 'all' : 'pending') : 'open')
+  const show = isGrn ? (sp.show === 'all' ? 'all' : 'pending') : SHOWS[sp.show] ? sp.show : 'open'
   const term = String(sp.q || '').replace(/[,()*%]/g, '').trim()
 
   const viewId = /^\d+$/.test(sp.view || '') ? sp.view : null
@@ -100,9 +101,18 @@ export default async function POList({ searchParams }) {
 
   const grnQuery = viewGrnId
     ? db().from('grns')
-        .select('*, po:purchase_orders(id, po_no, vendor_name, vendor:vendors(address, vat_no, mobile)), store:stores(name, plant_code), items:grn_items(*, m:materials(code, name, uom))')
+        .select('*, po:purchase_orders(id, po_no, vendor_name, vendor:vendors(address, vat_no, mobile)), store:stores(name, plant_code), items:grn_items(*, m:materials(code, name, uom, kind, thickness, width, qc_form))')
         .eq('id', viewGrnId).maybeSingle()
     : Promise.resolve({ data: null })
+  // GRN QC: checks, inspection formats and this GRN's batch rows (migrate-030 / 031). Before 031 runs the checks
+  // query fails (no form column), so checks = null keeps the simple QC form.
+  const qcQuery = viewGrnId
+    ? Promise.all([
+      db().from('qc_checks').select('*').not('form', 'is', null).order('code').then((r) => (r.error ? null : r.data)),
+      db().from('grn_batches').select('*, gi:grn_items!inner(grn_id)').eq('gi.grn_id', viewGrnId).order('id').then((r) => (r.error ? [] : r.data)),
+      db().from('qc_forms').select('*').then((r) => Object.fromEntries((r.data || []).map((x) => [x.code, x]))),
+    ])
+    : Promise.resolve([null, [], {}])
 
   const posForGrnQuery = isReceiving
     ? db().from('purchase_orders')
@@ -123,6 +133,7 @@ export default async function POList({ searchParams }) {
     { data: viewGRN },
     { data: approvedPos },
     s,
+    [qcChecks, grnBatches, qcForms],
   ] = await Promise.all([
     requireRole('manager'),
     invMasters(),
@@ -132,18 +143,31 @@ export default async function POList({ searchParams }) {
     grnQuery,
     posForGrnQuery,
     settingsQuery,
+    qcQuery,
   ])
+
+  // Batches received before for the materials of a GRN waiting for QC, newest first: QC can assign to one of them.
+  const prevBatches = {}
+  if (viewGRN?.status === 'QC_PENDING' && qcChecks) {
+    const mats = [...new Set((viewGRN.items || []).map((i) => i.material_id))]
+    const { data } = await db().from('grn_batches').select('batch_no, supplier_batch, created_at, gi:grn_items!inner(material_id)')
+      .in('gi.material_id', mats).order('id', { ascending: false }).limit(500)
+    for (const b of data || []) {
+      const l = (prevBatches[b.gi.material_id] ??= [])
+      if (!l.some((x) => x.batch_no === b.batch_no)) l.push({ batch_no: b.batch_no, supplier_batch: b.supplier_batch, date: b.created_at })
+    }
+  }
 
   // Filter for to_receive tab
   let poRows = poDataRows || []
-  if (show === 'to_receive') {
-    poRows = poRows.filter((p) => (p.items || []).some((i) => Number(i.pending_qty) > 0))
-  }
+  const toReceive = (p) => (p.items || []).some((i) => Number(i.pending_qty) > 0)
+  if (show === 'to_receive') poRows = poRows.filter(toReceive)
+  if (show === 'open') poRows = poRows.filter((p) => p.status === 'PENDING' || toReceive(p))
 
   const grnRows = grnDataRows || []
 
   // Count metrics for tabs
-  const poActiveCount = (poDataRows || []).filter((p) => ['PENDING', 'APPROVED'].includes(p.status)).length
+  const poActiveCount = (poDataRows || []).filter((p) => p.status === 'PENDING' || (p.status === 'APPROVED' && toReceive(p))).length
   const grnPendingCount = (grnDataRows || []).filter((g) => g.status === 'QC_PENDING').length
 
   // URL Helpers
@@ -164,7 +188,7 @@ export default async function POList({ searchParams }) {
   const qcHref = (grnId) => `/inventory/po?${new URLSearchParams({ ...listParams, view_grn: grnId })}`
 
   const newHref = `/inventory/po?${new URLSearchParams({ ...listParams, new: '1' })}`
-  const receiveNewHref = `/inventory/po?${new URLSearchParams({ ...listParams, receive: '1' })}`
+  const receiveNewHref = `/inventory/po?${new URLSearchParams({ ...listParams, receive: 'new' })}`
 
   return (
     <>
@@ -192,7 +216,7 @@ export default async function POList({ searchParams }) {
               >
                 <LinkBusy />
                 <i className="ph ph-truck" />
-                Goods received
+                GRN
                 {grnPendingCount > 0 && <span className="badge b-warn">{grnPendingCount}</span>}
               </Link>
             </nav>
@@ -235,14 +259,14 @@ export default async function POList({ searchParams }) {
             </form>
 
             {/* Quick action buttons */}
-            {/* Each tab's own main action: New PO on Purchase orders, Receive goods on Goods received */}
+            {/* Each tab's own main action: New PO on Purchase orders, New GRN on GRN */}
             {!isGrn ? (
               <Link prefetch={false} href={newHref} scroll={false} className="btn btn-primary btn-sm">
                 <LinkBusy /><i className="ph ph-plus" />New PO
               </Link>
             ) : (
               <Link prefetch={false} href={receiveNewHref} scroll={false} className="btn btn-primary btn-sm">
-                <LinkBusy /><i className="ph ph-truck" />Receive goods
+                <LinkBusy /><i className="ph ph-truck" />New GRN
               </Link>
             )}
           </div>
@@ -300,7 +324,7 @@ export default async function POList({ searchParams }) {
         />
       )}
 
-      {viewGRN && <GRNDialog grn={viewGRN} s={s} me={me} closeHref={listHref} />}
+      {viewGRN && <GRNDialog grn={viewGRN} s={s} me={me} closeHref={listHref} checks={qcChecks} batches={grnBatches} forms={qcForms} prev={prevBatches} />}
     </>
   )
 }

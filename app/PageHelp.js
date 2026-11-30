@@ -16,11 +16,11 @@ export const HELP = {
   'rm-stock': { icon: 'ph-warehouse', text: 'How much raw material is in each store and on each production line. A red number means it is below the minimum: order more.' },
   po: {
     icon: 'ph-shopping-cart', text: 'Order raw material from a supplier.',
-    steps: ['Press New PO', 'Choose the supplier, the plant and the materials', 'Press Create PO — an admin approves it', 'When the goods arrive, use Receive & Check'],
+    steps: ['Press New PO', 'Choose the supplier, the plant and the materials', 'Press Create PO — an admin approves it', 'When the goods arrive, press GRN on the PO'],
   },
   grn: {
     icon: 'ph-truck', text: 'Use this when a supplier’s truck arrives. Goods go into stock only after they are checked.',
-    steps: ['Press Receive goods and choose the purchase order', 'Type how much arrived and press Save what arrived', 'Check the goods: type what is rejected and why', 'Press Save check — the rest goes into stock'],
+    steps: ['Press New GRN (or GRN on a purchase order) and choose the order', 'Type how much arrived and press Save what arrived', 'Check the goods: type what is rejected and why', 'Press Save check — the rest goes into stock'],
   },
   bom: {
     icon: 'ph-receipt', text: 'Parametric recipes and standard raw material consumption per M2 for Aluminum Composite Panels.',
@@ -52,7 +52,7 @@ export const HELP = {
   },
   qc: {
     icon: 'ph-seal-check', text: 'Check new pieces before they go into the finished goods store.',
-    steps: ['For each row type Pass, B-grade and Reject — together they must equal the good pieces', 'Write the reason for B-grade or rejected pieces', 'Press Save check — passed pieces go into stock'],
+    steps: ['Press Check on a lot — its line inspection readings show at the top', 'Fill the final tests (coating, gloss, pencil, cross cut, impact)', 'Split the pieces into Pass, B-grade and Reject (they must add up), pick the reason', 'Press Save check — passed pieces go into FG stock'],
   },
   fg: { icon: 'ph-stack', text: 'Finished pieces in the store, by product and size. “Reserved” pieces are kept for an order; “Free” pieces can be given to any order.' },
   'prod-reports': { icon: 'ph-chart-line-up', text: 'How much each line made, how much was rejected, and how much raw material was used for each M2.' },

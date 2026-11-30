@@ -4,14 +4,15 @@ import { IntentLink, LinkBusy } from './ui'
 const GROUPS = {
   // One row of tabs per area: the shift steps (enter output, then check pieces) are tabs of Production too.
   production: [
+    ['/production?view=need', 'To make', 'ph-list-checks'],
     ['/production', 'Production orders', 'ph-factory'],
     ['/production/dpr', 'Production entries', 'ph-clipboard-text'],
-    ['/production/qc', 'QC records', 'ph-seal-check'],
+    ['/production/qc', 'FG QC', 'ph-seal-check'],
+    ['/production/history', 'History', 'ph-clock-counter-clockwise'],
   ],
   stock: [
     ['/inventory', 'Raw material', 'ph-warehouse'],
     ['/production/fg', 'Finished goods', 'ph-stack'],
-    ['/inventory/issue', 'Issues to line', 'ph-arrows-left-right'],
     ['/inventory/scrap', 'Rejects & scrap', 'ph-recycle'],
   ],
   reports: [
@@ -20,7 +21,8 @@ const GROUPS = {
   ],
 }
 
-export default function PageTabs({ group, on, label }) {
+// counts: { href: n } shows a red count on that tab (To make).
+export default function PageTabs({ group, on, label, counts = {} }) {
   const tabs = GROUPS[group] || []
   return (
     <nav className="tabs sec-tabs" aria-label={label}>
@@ -36,6 +38,7 @@ export default function PageTabs({ group, on, label }) {
             <LinkBusy />
             <i className={`ph ${icon}`} />
             {text}
+            {counts[href] > 0 && <span className="badge b-bad">{counts[href]}</span>}
           </IntentLink>
         )
       })}

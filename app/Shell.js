@@ -46,15 +46,18 @@ const PAGES = [
   [/^\/inventory\/po/, 'RM Purchase', 'Purchase orders: order raw material from a supplier'],
   [/^\/inventory\/grn/, 'RM Purchase', 'Goods received: enter what came, then check it'],
   [/^\/inventory\/bom/, 'Settings', 'BOM & recipes: material use per M²'],
-  [/^\/inventory\/issue/, 'RM & FG IMS', 'Issues to line: raw material sent from a store to a line'],
+  [/^\/inventory\/issue/, 'RM & FG IMS', 'Outwards: raw material sent from a store to a line'],
   [/^\/inventory\/adjust/, 'RM & FG IMS', 'Stock adjustments'],
+  [/^\/inventory\/scrap/, 'RM & FG IMS', 'Rejects & scrap: strip, regrind and sell scrap'],
   [/^\/inventory/, 'RM & FG IMS', 'Raw material in each store and line'],
   [/^\/production\/plan/, 'Production', 'Plan: what one line makes in one shift'],
-  [/^\/production\/dpr/, 'Production', 'Shift output: what each line made, and the material it used'],
-  [/^\/production\/qc/, 'Production', 'Check pieces before they go into finished goods'],
+  [/^\/production\/dpr/, 'Production', 'Production entries: enter what each shift made'],
+  [/^\/production\/qc/, 'Production', 'FG QC: pass, B-grade or reject finished pieces'],
+  [/^\/production\/history/, 'Production', 'History: finished production orders'],
+  [/^\/production\/fg\/moves/, 'RM & FG IMS', 'FG inwards & outwards: finished goods stock movements'],
   [/^\/production\/fg/, 'RM & FG IMS', 'Finished goods by product and size'],
   [/^\/production\/reports/, 'Reports', 'Production: made, rejected and used'],
-  [/^\/production/, 'Production', 'Planning: what customer orders still need'],
+  [/^\/production/, 'Production', 'Plan, run, log and check what the lines make'],
 ]
 
 // Closes a popover on outside press and Esc while it is open.
@@ -75,10 +78,12 @@ function getFallback(path) {
   if (path.startsWith('/inventory/grn/')) return '/inventory/po'
   if (path.startsWith('/admin/bom')) return '/admin/settings'
   if (path.startsWith('/inventory/bom')) return '/admin/bom'
-  if (path.startsWith('/inventory/issue/')) return '/inventory'
+  if (path.startsWith('/inventory/issue/')) return '/inventory/issue'
+  if (path.startsWith('/inventory/issue')) return '/inventory'
   if (path.startsWith('/inventory/adjust')) return '/inventory'
   if (path.startsWith('/production/dpr/new') || path.startsWith('/production/dpr/')) return '/production/dpr'
   if (path.startsWith('/production/qc')) return '/production/dpr'
+  if (path.startsWith('/production/fg/')) return '/production/fg'
   if (path.startsWith('/production/new') || path.startsWith('/production/plan/')) return '/production'
   if (path.startsWith('/admin/reports/')) return '/admin/reports'
   if (path.startsWith('/admin/')) return '/admin/settings'
@@ -136,6 +141,67 @@ export default function Shell({ me, nav, settings, logout, children }) {
     return () => document.removeEventListener('click', click)
   }, [])
   useEffect(() => setLeaving(false), [here])
+  // Sliding elevated thumb across every segmented toggle (.tabs:not(.sec-tabs)): updates immediately on click and syncs with DOM / resize.
+  const syncTabsRef = useRef(() => {})
+  useEffect(() => {
+    let dead = false
+    let raf = 0
+    const sync = () => {
+      if (dead) return
+      for (const nav of document.querySelectorAll('.tabs:not(.sec-tabs)')) {
+        const active = nav.querySelector('.tab[data-opt-on="1"]') || nav.querySelector('.tab.on')
+        if (!active || active.offsetWidth <= 0 || nav.scrollWidth > nav.clientWidth + 1) {
+          delete nav.dataset.thumb
+          delete nav.dataset.anim
+          continue
+        }
+        nav.style.setProperty('--tx', `${active.offsetLeft}px`)
+        nav.style.setProperty('--ty', `${active.offsetTop}px`)
+        nav.style.setProperty('--tw', `${active.offsetWidth}px`)
+        nav.style.setProperty('--th', `${active.offsetHeight}px`)
+        if (!nav.dataset.thumb) {
+          nav.dataset.thumb = '1'
+          requestAnimationFrame(() => { if (!dead && nav.dataset.thumb) nav.dataset.anim = '1' })
+        }
+      }
+    }
+    syncTabsRef.current = sync
+    sync()
+    const queueSync = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync) }
+    const mo = new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === 'attributes' && m.target.classList?.contains('tab')) {
+          const nav = m.target.closest('.tabs:not(.sec-tabs)')
+          if (nav) for (const el of nav.querySelectorAll('.tab[data-opt-on]')) el.removeAttribute('data-opt-on')
+        }
+      }
+      queueSync()
+    })
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+    const onClick = (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return
+      const tab = e.target.closest?.('.tabs:not(.sec-tabs) > .tab')
+      if (!tab) return
+      const nav = tab.parentElement
+      for (const el of nav.querySelectorAll('.tab[data-opt-on]')) el.removeAttribute('data-opt-on')
+      tab.setAttribute('data-opt-on', '1')
+      sync()
+    }
+    document.addEventListener('click', onClick, true)
+    window.addEventListener('resize', queueSync)
+    document.fonts?.ready.then(queueSync)
+    return () => {
+      dead = true
+      cancelAnimationFrame(raf)
+      mo.disconnect()
+      document.removeEventListener('click', onClick, true)
+      window.removeEventListener('resize', queueSync)
+    }
+  }, [])
+  useEffect(() => {
+    for (const el of document.querySelectorAll('.tab[data-opt-on]')) el.removeAttribute('data-opt-on')
+    syncTabsRef.current()
+  }, [here])
   useEffect(() => {
     if (!leaving) return
     document.documentElement.dataset.busy = '1'
@@ -251,60 +317,21 @@ export default function Shell({ me, nav, settings, logout, children }) {
     } catch { apply() }
   }
 
-  // Group nav items into top-level items and collapsible sections
+  // Group nav items under open section headings (MAIN, STOCK, OPERATIONS, INSIGHTS)
   const groups = []
-  let currentGroup = { section: null, items: [] }
-  groups.push(currentGroup)
+  let currentGroup = null
   for (const n of nav) {
     if (n.section) {
       currentGroup = { section: n.section, items: [] }
       groups.push(currentGroup)
     } else {
+      if (!currentGroup) {
+        currentGroup = { section: null, items: [] }
+        groups.push(currentGroup)
+      }
       currentGroup.items.push(n)
     }
   }
-
-  // Server & initial client render: deterministically collapse all sections except the active one
-  const allSecs = groups.filter((g) => g.section).map((g) => g.section)
-  const activeSec = groups.find((g) => g.section && g.items.some((n) => active(n.href)))?.section
-  const keepOpen = activeSec || 'Sales'
-  const defaultCollapsed = allSecs.filter((s) => s !== keepOpen)
-
-  const [collapsed, setCollapsed] = useState(defaultCollapsed)
-
-  // Load saved preferences from localStorage on mount (client-only) to avoid SSR hydration mismatch
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('tas_sb_collapsed')
-      if (saved !== null) {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed)) {
-          const currentActive = groups.find((g) => g.section && g.items.some((n) => active(n.href)))?.section
-          const next = currentActive ? parsed.filter((s) => s !== currentActive) : parsed
-          setCollapsed(next)
-        }
-      }
-    } catch {}
-  }, [])
-
-  const toggleSection = (sec) => {
-    setCollapsed((prev) => {
-      const next = prev.includes(sec) ? prev.filter((s) => s !== sec) : [...prev, sec]
-      try { localStorage.setItem('tas_sb_collapsed', JSON.stringify(next)) } catch {}
-      return next
-    })
-  }
-
-  useEffect(() => {
-    const activeSec = groups.find((g) => g.section && g.items.some((n) => active(n.href)))?.section
-    if (activeSec && collapsed.includes(activeSec)) {
-      setCollapsed((prev) => {
-        const next = prev.filter((s) => s !== activeSec)
-        try { localStorage.setItem('tas_sb_collapsed', JSON.stringify(next)) } catch {}
-        return next
-      })
-    }
-  }, [pathname, status])
 
   return (
     <div className="app">
@@ -320,33 +347,16 @@ export default function Shell({ me, nav, settings, logout, children }) {
         </button>
         <div className="sb-nav-wrapper">
           <nav className="sb-nav">
-            {groups.map((g) => {
-              if (!g.section) {
-                return g.items.map(item)
-              }
-              const isCollapsed = collapsed.includes(g.section)
-              const badgeSum = g.items.reduce((acc, n) => acc + (Number(n.badge) || 0), 0)
-              return (
+            {groups.filter((g) => g.items.length > 0).map((g) => (
+              g.section ? (
                 <div key={g.section} className="nsec-group">
-                  <button
-                    type="button"
-                    className={`nsec${isCollapsed ? ' collapsed' : ''}`}
-                    onClick={() => toggleSection(g.section)}
-                    aria-expanded={!isCollapsed}
-                    title={isCollapsed ? `Expand ${g.section}` : `Collapse ${g.section}`}
-                  >
-                    <i className={`ph ph-caret-${isCollapsed ? 'right' : 'down'} nsec-caret`} aria-hidden="true" />
-                    <span className="nsec-title">{g.section}</span>
-                    {isCollapsed && badgeSum > 0 && (
-                      <span className="ni-bd" aria-label={`${badgeSum} waiting`}>{badgeSum}</span>
-                    )}
-                  </button>
-                  <div className="nsec-items" hidden={isCollapsed}>
+                  <div className="nsec">{g.section}</div>
+                  <div className="nsec-items">
                     {g.items.map(item)}
                   </div>
                 </div>
-              )
-            })}
+              ) : g.items.map(item)
+            ))}
           </nav>
         </div>
         <div className="sb-bottom-wrapper">

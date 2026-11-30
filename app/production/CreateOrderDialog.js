@@ -58,6 +58,8 @@ export default function CreateOrderDialog({ f, short = 0, lines = [], wip = [], 
   return (
     <RouteDialog icon="ph-calendar-plus" title="Create production order" footer={footer} closeHref={closeHref}>
       <form id="po-form" onSubmit={submit}>
+        {/* Where to land after saving: back on To make (the list it was opened from). */}
+        <input type="hidden" name="back" value={closeHref} />
         <UnsavedGuard />
         {state?.error && <div ref={errRef} tabIndex={-1} role="alert" className="banner error shake mb-14"><i className="ph ph-warning-circle" /><span><b>Not saved.</b> {state.error}</span></div>}
 

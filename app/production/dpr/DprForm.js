@@ -9,7 +9,28 @@ import { calcDprBOM, DEFAULT_CORE_SETTINGS, SCRAP_TYPES } from '@/lib/bom'
 // otherSize: a row of rejected pieces cut to another size than its product (no good pieces, own width × length).
 const blankRow = { item: '', plan_item: '', planned: null, good: '', rejected: '', reason: '', otherSize: false, reject_width: '', reject_length: '' }
 
-export default function DprForm({ fg, materials = [], planRows, options = {}, coreSettings = [], children }) {
+// Coil and core lines say which batch was on the machine (migrate-034):
+// batchStock = [{ material_id, batch_no, qty, store_id, store, store_type }]. Blank = oldest first.
+const BATCH_KINDS = new Set(['TOP_COIL', 'BOTTOM_COIL', 'CORE'])
+const fmtQty = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 })
+
+export default function DprForm({
+  fg,
+  materials = [],
+  planRows,
+  options = {},
+  coreSettings = [],
+  batchStock = [],
+  plan = null,
+  back = '',
+  defaultDate = '',
+  defaultShift = 'DAY',
+  defaultLine = '',
+  shiftOptions = [],
+  lineOptions = [],
+  planPosition = {},
+  children,
+}) {
   // Row keys are also field names, so they start at 1 on the server and in the browser alike.
   const [rows, setRows] = useState(() =>
     (planRows?.length ? planRows : [blankRow]).map((r, i) => ({
@@ -21,6 +42,7 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
       reason: r.reason ?? '',
     }))
   )
+  const [lineId, setLineId] = useState(defaultLine)
   const [itemsList, setItemsList] = useState(fg)
   const [userEdits, setUserEdits] = useState({}) // { [cKey]: { material_id, actual_qty, reason, edited } }
   const [removedKeys, setRemovedKeys] = useState(() => new Set())
@@ -32,8 +54,20 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
   const next = useRef(100)
 
   const row = () => ({ ...blankRow, key: ++next.current })
-  const fgOptions = itemsList.map((f) => ({ value: String(f.id), label: f.code, sub: f.color_name || undefined }))
-  const rmOptions = materials.map((m) => ({ value: String(m.id), label: m.name, badge: m.code, sub: m.uom }))
+  const itemById = useMemo(() => new Map(itemsList.map((f) => [String(f.id), f])), [itemsList])
+  const matById = useMemo(() => new Map(materials.map((m) => [String(m.id), m])), [materials])
+  const fgOptions = useMemo(
+    () => itemsList.map((f) => ({
+      value: String(f.id),
+      label: f.code,
+      sub: f.color_name && !f.code?.includes(f.color_name) ? f.color_name : undefined,
+    })),
+    [itemsList]
+  )
+  const rmOptions = useMemo(
+    () => materials.map((m) => ({ value: String(m.id), label: m.name, badge: m.code, sub: m.uom })),
+    [materials]
+  )
 
   const updateRow = (key, field, val) => {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, [field]: val } : r)))
@@ -49,14 +83,53 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
     }
   }
 
+  // Totals & row-level validation for Pieces produced
+  const pieceStats = useMemo(() => {
+    let totalGood = 0
+    let totalRejected = 0
+    let totalGoodM2 = 0
+    let missingRejectReason = 0
+    let missingRejectSize = 0
+    let oversizeRejectWidth = 0
+
+    for (const r of rows) {
+      const itemObj = itemById.get(String(r.item))
+      const good = r.otherSize ? 0 : Math.max(0, Number(r.good) || 0)
+      const rej = Math.max(0, Number(r.rejected) || 0)
+      if (itemObj) {
+        totalGood += good
+        totalRejected += rej
+        const m2 = Number(itemObj.m2_per_pc) || ((Number(itemObj.width) || 0) * (Number(itemObj.length) || 0)) / 1e6
+        totalGoodM2 += good * m2
+      }
+      if (rej > 0 && !String(r.reason || '').trim()) missingRejectReason++
+      if (r.otherSize && rej > 0) {
+        const w = Number(r.reject_width) || 0
+        const l = Number(r.reject_length) || 0
+        if (!(w > 0 && l > 0) || l > 10000) missingRejectSize++
+        else if (itemObj?.width && w > Number(itemObj.width)) oversizeRejectWidth++
+      }
+    }
+
+    return {
+      totalGood,
+      totalRejected,
+      totalPieces: totalGood + totalRejected,
+      totalGoodM2: Math.round(totalGoodM2 * 10) / 10,
+      missingRejectReason,
+      missingRejectSize,
+      oversizeRejectWidth,
+    }
+  }, [rows, itemById])
+
   // ── Calculate dynamic BOM requirements from produced pieces ──
   const bomRows = useMemo(() => {
     const activeItems = rows
       .map((r) => {
-        const itemObj = itemsList.find((f) => String(f.id) === String(r.item))
+        const itemObj = itemById.get(String(r.item))
         const good = r.otherSize ? 0 : Number(r.good) || 0
         const rej = Number(r.rejected) || 0
-        if (!itemObj || (good + rej <= 0)) return null
+        if (!itemObj || good + rej <= 0) return null
         return r.otherSize
           ? { fg_item: itemObj, good_qty: 0, rejected_qty: rej, reject_width: Number(r.reject_width) || 0, reject_length: Number(r.reject_length) || 0 }
           : { fg_item: itemObj, good_qty: good, rejected_qty: rej }
@@ -65,21 +138,21 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
 
     if (!activeItems.length) return []
     return calcDprBOM(activeItems, coreSettings.length ? coreSettings : DEFAULT_CORE_SETTINGS, materials)
-  }, [rows, itemsList, coreSettings, materials])
+  }, [rows, itemById, coreSettings, materials])
 
-  // Merge BOM calculations with user overrides
+  // Merge BOM calculations with user edits; BOM rows default to System (BOM) so normal runs save with zero extra typing.
   const consumptionTable = useMemo(() => {
     const base = bomRows
       .filter((bom) => !removedKeys.has(bom.key))
       .map((bom) => {
         const edit = userEdits[bom.key] || {}
         const material_id = edit.material_id !== undefined ? edit.material_id : (bom.material_id ? String(bom.material_id) : '')
-        // Actual used starts empty: the floor types what it really used (or presses Same as BOM).
-        const actual_qty = edit.actual_qty !== undefined ? edit.actual_qty : ''
+        const isEditedQty = edit.actual_qty !== undefined
+        const actual_qty = isEditedQty ? edit.actual_qty : (bom.system_qty > 0 ? String(bom.system_qty) : '')
         const blank = String(actual_qty).trim() === ''
         const reason = edit.reason !== undefined ? edit.reason : ''
         const sys = Number(bom.system_qty) || 0
-        const act = blank ? sys : Number(actual_qty) || 0
+        const act = blank ? 0 : Number(actual_qty) || 0
         const diffQty = Math.round((act - sys) * 10) / 10
         const diffPct = sys > 0 ? Math.round(((act - sys) / sys) * 1000) / 10 : 0
         const isOverThreshold = !blank && Math.abs(diffPct) > 5.0
@@ -89,6 +162,7 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
           material_id,
           actual_qty,
           blank,
+          isEditedQty,
           reason,
           diffQty,
           diffPct,
@@ -108,66 +182,53 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
       const actual_qty = edit.actual_qty !== undefined ? edit.actual_qty : (u.actual_qty || '')
       const reason = edit.reason !== undefined ? edit.reason : (u.reason || '')
       const act = Number(actual_qty) || 0
-      const mat = materials.find((m) => String(m.id) === String(material_id))
+      const mat = matById.get(String(material_id))
 
       return {
         key: u.key,
         layer_type: 'OTHER',
-        layer_name: 'Additional Material (Extra)',
+        layer_name: 'Extra Material',
         material_id,
         suggested_mat_id: null,
         material_name: mat?.name || 'Manual Addition',
         system_qty: 0,
         actual_qty,
+        blank: String(actual_qty).trim() === '',
+        isEditedQty: false,
         uom: mat?.uom || 'KG',
         diffQty: act,
         diffPct: 100,
-        isOverThreshold: act > 0 && !reason,
+        isOverThreshold: act > 0,
         isExtra: true,
       }
     })
 
     return [...base, ...extras]
-  }, [bomRows, removedKeys, userEdits, extraUsage, materials])
+  }, [bomRows, removedKeys, userEdits, extraUsage, matById])
 
-  const handleActualChange = (key, val) => {
-    setUserEdits((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        actual_qty: val,
-        edited: true,
-      },
-    }))
+  const patchEdit = (key, patch) => {
+    setUserEdits((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))
   }
 
-  const handleMaterialChange = (key, val) => {
-    setUserEdits((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        material_id: val,
-      },
-    }))
-  }
-
-  const handleReasonChange = (key, val) => {
-    setUserEdits((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        reason: val,
-      },
-    }))
-  }
-
-  const hasMissingReason = consumptionTable.some((c) => c.isOverThreshold && !String(c.reason || '').trim())
-  const missingActual = consumptionTable.filter((c) => c.blank && c.system_qty > 0).length
-  const sameAsBom = () => setUserEdits((prev) => {
-    const n = { ...prev }
-    for (const c of consumptionTable) if (c.blank && !c.isExtra) n[c.key] = { ...n[c.key], actual_qty: String(c.system_qty), edited: true }
-    return n
+  const resetToBom = () => setUserEdits((prev) => {
+    const nextEdits = {}
+    for (const [k, v] of Object.entries(prev)) {
+      if (k.startsWith('extra-')) {
+        nextEdits[k] = v
+      } else {
+        const rest = { ...v }
+        delete rest.actual_qty
+        delete rest.edited
+        if (Object.keys(rest).length) nextEdits[k] = rest
+      }
+    }
+    return nextEdits
   })
+
+  const editedCount = consumptionTable.filter((c) => !c.isExtra && c.isEditedQty).length
+  const missingActual = consumptionTable.filter((c) => c.blank && c.system_qty > 0).length
+  const missingMaterial = consumptionTable.filter((c) => !c.material_id && (c.system_qty > 0 || (Number(c.actual_qty) || 0) > 0)).length
+  const missingReasonCount = consumptionTable.filter((c) => c.isOverThreshold && !String(c.reason || '').trim()).length
 
   // ── Wastage / scrap: one line per scrap type the BOM expects, plus any added by hand ──
   const scrapMats = materials.filter((m) => m.category === 'SCRAP')
@@ -186,16 +247,17 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
     }),
     ...otherScrap.map((o) => ({ ...o, scrap_type: 'OTHER', label: SCRAP_TYPES.OTHER.label, expected_kg: 0 })),
   ]
-  const setScrap = (row, field, val) => {
-    if (row.scrap_type === 'OTHER') setOtherScrap((prev) => prev.map((o) => (o.key === row.key ? { ...o, [field]: val } : o)))
-    else setScrapEdits((prev) => ({ ...prev, [row.key]: { ...prev[row.key], [field]: val } }))
+  const setScrap = (rowObj, field, val) => {
+    if (rowObj.scrap_type === 'OTHER') setOtherScrap((prev) => prev.map((o) => (o.key === rowObj.key ? { ...o, [field]: val } : o)))
+    else setScrapEdits((prev) => ({ ...prev, [rowObj.key]: { ...prev[rowObj.key], [field]: val } }))
   }
   const scrapTotal = scrapTable.reduce((n, s) => n + (Number(s.actual_kg) || 0), 0)
   const scrapExpected = scrapTable.reduce((n, s) => n + s.expected_kg, 0)
+  const missingScrapMaterial = scrapTable.filter((s) => (Number(s.actual_kg) || 0) > 0 && !s.material_id).length
 
   // A row of rejected pieces of another size, under the product of row `src`.
   const addOtherSize = (src) => {
-    const f = itemsList.find((x) => String(x.id) === String(src.item))
+    const f = itemById.get(String(src.item))
     const key = ++next.current
     setRows((rs) => {
       const i = rs.findIndex((x) => x.key === src.key)
@@ -204,178 +266,289 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
     })
   }
 
+  const addExtraMaterial = () => {
+    const key = `extra-${++next.current}`
+    setExtraUsage((prev) => [...prev, { key, material_id: '', actual_qty: '', reason: '' }])
+  }
+
+  const addScrapLine = () => {
+    setOtherScrap((prev) => [...prev, { key: `other-${++next.current}`, material_id: '', actual_kg: '', note: '' }])
+  }
+
+  // First actionable validation message (mirrors createProduction checks on the server)
+  const blocker =
+    pieceStats.totalPieces <= 0 ? 'Enter good or rejected pieces above'
+      : !lineId && lineOptions.length ? 'Select a production line'
+      : pieceStats.missingRejectReason > 0 ? `${pieceStats.missingRejectReason} reject reason${pieceStats.missingRejectReason > 1 ? 's' : ''} needed`
+      : pieceStats.missingRejectSize > 0 ? 'Enter width × length (mm) for cut rejects'
+      : pieceStats.oversizeRejectWidth > 0 ? 'Reject width exceeds product width'
+      : bomRows.missingCores?.length > 0 ? `Missing core BOM (${bomRows.missingCores.join(', ')})`
+      : missingMaterial > 0 ? `Pick material on ${missingMaterial} row${missingMaterial > 1 ? 's' : ''}`
+      : missingActual > 0 ? `Enter actual used (${missingActual} left)`
+      : missingReasonCount > 0 ? `Reason needed on ${missingReasonCount} material row${missingReasonCount > 1 ? 's' : ''}`
+      : missingScrapMaterial > 0 ? `Pick scrap material (${missingScrapMaterial})`
+      : null
+
+  const footLeft = blocker ? (
+    <span className={`dpr-foot-msg${pieceStats.totalPieces > 0 ? ' is-warn' : ''}`}>
+      {pieceStats.totalPieces > 0 && <i className="ph ph-warning-circle" />}
+      {blocker}
+    </span>
+  ) : (
+    <span className="dpr-foot-msg is-ok">
+      <i className="ph ph-check-circle" />
+      <span>
+        <b>{pieceStats.totalGood.toLocaleString()}</b> good{pieceStats.totalGoodM2 > 0 ? ` (${fmtQty(pieceStats.totalGoodM2)} m²)` : ''}
+        {pieceStats.totalRejected > 0 && <> · <b className="red">{pieceStats.totalRejected.toLocaleString()}</b> rej</>}
+        {consumptionTable.length > 0 && <> · {consumptionTable.length} RM</>}
+        {scrapTotal > 0 && <> · {fmtQty(scrapTotal)} kg scrap</>}
+      </span>
+    </span>
+  )
+
   return (
     <>
-      <ActionForm action={createProduction} submit={{ label: missingActual ? `Type actual used (${missingActual} left)` : 'Save production', icon: 'ph-check', disabled: hasMissingReason || missingActual > 0 }}>
-        <section className="fsec compact" style={{ padding: '12px 16px', marginBottom: 12 }}>
-          {children}
+      <ActionForm
+        action={createProduction}
+        footLeft={footLeft}
+        submit={{ label: 'Save production', icon: 'ph-check', disabled: Boolean(blocker) }}
+      >
+        <section className="fsec compact dpr-head-sec">
+          {children || (
+            <>
+              <h2 className="fsec-ttl dpr-entry-ttl"><i className="ph ph-factory" />Production entry{plan ? ` for ${plan.plan_no}` : ''}</h2>
+              {plan && <input type="hidden" name="plan" value={plan.id} />}
+              {back && <input type="hidden" name="back" value={back} />}
+              <div className="dpr-head-grid">
+                <div className="fg">
+                  <label htmlFor="date">Date</label>
+                  <input id="date" name="date" type="date" defaultValue={defaultDate} max={defaultDate} required />
+                </div>
+                <div className="fg">
+                  <label htmlFor="shift">Shift</label>
+                  <Combobox id="shift" name="shift" defaultValue={defaultShift} required options={shiftOptions} />
+                </div>
+                <div className="fg">
+                  <label htmlFor="line">Production line <span className="req">*</span></label>
+                  <Combobox
+                    id="line"
+                    name="line"
+                    value={lineId}
+                    onChange={setLineId}
+                    placeholder="Select line…"
+                    required
+                    requiredMsg="Choose a production line."
+                    options={lineOptions}
+                  />
+                </div>
+                <div className="fg">
+                  <label htmlFor="operator">Operator / incharge</label>
+                  <input id="operator" name="operator" placeholder="Shift incharge…" />
+                </div>
+                <div className="fg dpr-notes-fg">
+                  <label htmlFor="notes">Notes</label>
+                  <input id="notes" name="notes" placeholder="Breakdowns, coil changes, line remarks…" />
+                </div>
+              </div>
+            </>
+          )}
         </section>
 
         {/* 1. Pieces produced */}
         <div className="card mb-12">
-          <div className="tbl-top" style={{ minHeight: 46, padding: '10px 16px' }}>
-            <h2 className="tbl-ttl" style={{ fontSize: '0.875rem' }}>
-              <i className="ph ph-stack" />
-              Pieces produced
-              <span className="badge b-none">{rows.length}</span>
-            </h2>
-            <span className="muted text-sm">Good pieces wait for FG QC · rejected pieces need a reason · <i className="ph ph-scissors" aria-hidden="true" /> adds rejects cut to another size</span>
+          <div className="tbl-top dpr-sec-head">
+            <div className="dpr-sec-title-col">
+              <h2 className="tbl-ttl">
+                <i className="ph ph-stack" />
+                Pieces produced
+                <span className="badge b-none">{rows.length}</span>
+              </h2>
+              <span className="muted text-xs">
+                Good pcs wait for FG QC · rejected pcs require a reason · <i className="ph ph-scissors" aria-hidden="true" /> adds rejects cut to another size
+              </span>
+            </div>
+            {pieceStats.totalPieces > 0 && (
+              <div className="dpr-sec-pills">
+                <span className="badge b-ok">{pieceStats.totalGood.toLocaleString()} good</span>
+                {pieceStats.totalRejected > 0 && <span className="badge b-bad">{pieceStats.totalRejected.toLocaleString()} rej</span>}
+              </div>
+            )}
           </div>
 
           <div className="tbl-wrap">
-            <table className="tbl">
+            <table className="tbl dpr-pieces-tbl">
               <thead>
                 <tr>
-                  <th style={{ width: '42%' }}>Item (product + size)</th>
-                  <th className="r" style={{ width: 95 }}>Planned left</th>
-                  <th style={{ width: 110 }}>Good pcs</th>
-                  <th style={{ width: 110 }}>Rejected pcs</th>
-                  <th>Reject reason</th>
-                  <th style={{ width: 64 }}><span className="sr-only">Actions</span></th>
+                  <th>Item (product + size)</th>
+                  <th className="r" style={{ width: 120 }}>Planned left</th>
+                  <th className="r" style={{ width: 110 }}>Good pcs</th>
+                  <th className="r" style={{ width: 116 }}>Rejected pcs</th>
+                  <th style={{ width: '24%' }}>Reject reason</th>
+                  <th style={{ width: 90 }}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.key}>
-                    <td data-label="Item">
-                      <input type="hidden" name="row" value={r.key} />
-                      <input type="hidden" name={`plan_item_${r.key}`} value={r.plan_item} />
-                      {r.otherSize ? (
-                        <>
-                          <input type="hidden" name={`item_${r.key}`} value={r.item} />
-                          <input type="hidden" name={`other_size_${r.key}`} value="1" />
-                          <span className="mat-name">{r.label}</span>
-                          <span className="mat-sub">Rejected, cut to another size (mm)</span>
-                          <div className="d-flex ai-c gap-6 mt-4">
-                            <input
-                              name={`reject_width_${r.key}`}
-                              type="number"
-                              inputMode="numeric"
-                              min={1}
-                              step={1}
-                              placeholder="Width"
-                              aria-label="Width of the rejected pieces (mm)"
-                              value={r.reject_width}
-                              onChange={(e) => updateRow(r.key, 'reject_width', e.target.value)}
-                              style={{ width: 96, textAlign: 'right' }}
-                              required
+                {rows.map((r) => {
+                  const itemObj = itemById.get(String(r.item))
+                  const rejQty = Number(r.rejected) || 0
+                  const hasRej = rejQty > 0
+                  const needsReason = hasRej && !String(r.reason || '').trim()
+                  const wNum = Number(r.reject_width) || 0
+                  const lNum = Number(r.reject_length) || 0
+                  const badW = r.otherSize && hasRej && (!(wNum > 0) || (itemObj?.width && wNum > Number(itemObj.width)))
+                  const badL = r.otherSize && hasRej && (!(lNum > 0) || lNum > 10000)
+
+                  return (
+                    <tr key={r.key}>
+                      <td data-label="Item">
+                        <input type="hidden" name="row" value={r.key} />
+                        <input type="hidden" name={`plan_item_${r.key}`} value={r.plan_item} />
+                        {r.otherSize ? (
+                          <>
+                            <input type="hidden" name={`item_${r.key}`} value={r.item} />
+                            <input type="hidden" name={`other_size_${r.key}`} value="1" />
+                            <span className="mat-name">{r.label}</span>
+                            <span className="mat-sub">Rejected, cut to another size (mm)</span>
+                            <div className="d-flex ai-c gap-6 mt-4">
+                              <input
+                                name={`reject_width_${r.key}`}
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={itemObj?.width || undefined}
+                                step={1}
+                                placeholder="Width"
+                                aria-label="Width of the rejected pieces (mm)"
+                                value={r.reject_width}
+                                onChange={(e) => updateRow(r.key, 'reject_width', e.target.value)}
+                                style={{ width: 92, textAlign: 'right', ...(badW ? { borderColor: 'var(--red)' } : undefined) }}
+                                required
+                              />
+                              <span className="muted">×</span>
+                              <input
+                                name={`reject_length_${r.key}`}
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={10000}
+                                step={1}
+                                placeholder="Length"
+                                aria-label="Length of the rejected pieces (mm)"
+                                value={r.reject_length}
+                                onChange={(e) => updateRow(r.key, 'reject_length', e.target.value)}
+                                style={{ width: 92, textAlign: 'right', ...(badL ? { borderColor: 'var(--red)' } : undefined) }}
+                                required
+                              />
+                              <span className="muted text-xs">mm</span>
+                            </div>
+                          </>
+                        ) : r.plan_item ? (
+                          <>
+                            <input type="hidden" name={`item_${r.key}`} value={r.item} />
+                            <span className="mat-name">{r.label}</span>
+                          </>
+                        ) : (
+                          <div className="d-flex gap-6 ai-c">
+                            <Combobox
+                              name={`item_${r.key}`}
+                              value={r.item}
+                              onChange={(v) => updateRow(r.key, 'item', v)}
+                              options={fgOptions}
+                              placeholder="Search item…"
+                              wide
                             />
-                            <span className="muted">×</span>
-                            <input
-                              name={`reject_length_${r.key}`}
-                              type="number"
-                              inputMode="numeric"
-                              min={1}
-                              step={1}
-                              placeholder="Length"
-                              aria-label="Length of the rejected pieces (mm)"
-                              value={r.reject_length}
-                              onChange={(e) => updateRow(r.key, 'reject_length', e.target.value)}
-                              style={{ width: 96, textAlign: 'right' }}
-                              required
-                            />
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              title="Configure panel specification"
+                              aria-label="Configure panel specification"
+                              style={{ padding: '0 8px', flexShrink: 0, height: 34 }}
+                              onClick={() => {
+                                setSpecTargetRow(r.key)
+                                setSpecModalOpen(true)
+                              }}
+                            >
+                              <i className="ph ph-sliders-horizontal" />
+                            </button>
                           </div>
-                        </>
-                      ) : r.plan_item ? (
-                        <>
-                          <input type="hidden" name={`item_${r.key}`} value={r.item} />
-                          <span className="mat-name">{r.label}</span>
-                        </>
-                      ) : (
-                        <div className="d-flex gap-6 ai-c">
-                          <Combobox
-                            name={`item_${r.key}`}
-                            value={r.item}
-                            onChange={(v) => updateRow(r.key, 'item', v)}
-                            options={fgOptions}
-                            placeholder="Search item…"
-                            wide
+                        )}
+                      </td>
+                      <td className="num" data-label="Planned left">{r.otherSize ? '—' : r.planned ?? '—'}</td>
+                      <td data-label="Good pcs">
+                        {r.otherSize ? <div className="num muted">0</div> : (
+                          <input
+                            name={`good_${r.key}`}
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            step={1}
+                            placeholder="0"
+                            aria-label="Good pieces"
+                            value={r.good}
+                            onChange={(e) => updateRow(r.key, 'good', e.target.value)}
+                            className="dpr-qty-in"
                           />
+                        )}
+                      </td>
+                      <td data-label="Rejected pcs">
+                        <input
+                          name={`rejected_${r.key}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          step={1}
+                          placeholder="0"
+                          aria-label="Rejected pieces"
+                          value={r.rejected}
+                          onChange={(e) => updateRow(r.key, 'rejected', e.target.value)}
+                          className={`dpr-qty-in${hasRej ? ' is-rej' : ''}`}
+                        />
+                      </td>
+                      <td data-label="Reject reason">
+                        <input
+                          name={`reason_${r.key}`}
+                          disabled={!hasRej && !String(r.reason || '').trim()}
+                          required={hasRej}
+                          placeholder={hasRej ? 'Required: dent, coating, delamination…' : 'Only if rejected > 0'}
+                          aria-label="Reject reason"
+                          value={r.reason}
+                          onChange={(e) => updateRow(r.key, 'reason', e.target.value)}
+                          className={needsReason ? 'dpr-input-bad' : undefined}
+                        />
+                      </td>
+                      <td data-label="" className="nowrap">
+                        <div className="row-acts">
+                          {!r.otherSize && r.item && (
+                            <button
+                              type="button"
+                              className="btn-link"
+                              title="Add rejected pieces of this product cut to another size"
+                              aria-label="Add rejected pieces of another size"
+                              onClick={() => addOtherSize(r)}
+                            >
+                              <i className="ph ph-scissors" />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            className="btn btn-ghost btn-sm"
-                            title="Configure panel specification"
-                            aria-label="Configure panel specification"
-                            style={{ padding: '0 8px', flexShrink: 0, height: 34 }}
-                            onClick={() => {
-                              setSpecTargetRow(r.key)
-                              setSpecModalOpen(true)
-                            }}
+                            className="btn-link danger"
+                            disabled={rows.length === 1}
+                            title={rows.length === 1 ? 'At least one row is needed' : 'Remove this row'}
+                            aria-label="Remove row"
+                            onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
                           >
-                            <i className="ph ph-sliders-horizontal" />
+                            <i className="ph ph-trash" />
                           </button>
                         </div>
-                      )}
-                    </td>
-                    <td className="num" data-label="Planned left">{r.otherSize ? '—' : r.planned ?? '—'}</td>
-                    <td data-label="Good pcs">
-                      {r.otherSize ? <span className="muted">0</span> : <input
-                        name={`good_${r.key}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        step={1}
-                        placeholder="0"
-                        aria-label="Good pieces"
-                        value={r.good}
-                        onChange={(e) => updateRow(r.key, 'good', e.target.value)}
-                        style={{ textAlign: 'right' }}
-                      />}
-                    </td>
-                    <td data-label="Rejected pcs">
-                      <input
-                        name={`rejected_${r.key}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        step={1}
-                        placeholder="0"
-                        aria-label="Rejected pieces"
-                        value={r.rejected}
-                        onChange={(e) => updateRow(r.key, 'rejected', e.target.value)}
-                        style={{ textAlign: 'right' }}
-                      />
-                    </td>
-                    <td data-label="Reject reason">
-                      <input
-                        name={`reason_${r.key}`}
-                        placeholder="Dent, coating, delamination…"
-                        aria-label="Reject reason"
-                        value={r.reason}
-                        onChange={(e) => updateRow(r.key, 'reason', e.target.value)}
-                      />
-                    </td>
-                    <td data-label="" className="nowrap">
-                      {!r.otherSize && r.item && (
-                        <button
-                          type="button"
-                          className="btn-link"
-                          title="Add rejected pieces of this product cut to another size"
-                          aria-label="Add rejected pieces of another size"
-                          onClick={() => addOtherSize(r)}
-                          style={{ marginRight: 4 }}
-                        >
-                          <i className="ph ph-scissors" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn-link danger"
-                        disabled={rows.length === 1}
-                        title={rows.length === 1 ? 'At least one row is needed' : 'Remove this row'}
-                        aria-label="Remove row"
-                        onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
-                      >
-                        <i className="ph ph-trash" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
 
-          <div className="tbl-actions-bar" style={{ padding: '8px 16px' }}>
+          <div className="tbl-actions-bar">
             <div className="tbl-actions-left">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows((rs) => [...rs, row()])}>
                 <i className="ph ph-plus" /> Add item
@@ -394,332 +567,389 @@ export default function DprForm({ fg, materials = [], planRows, options = {}, co
           </div>
         </div>
 
-        {/* 2. Material used (Auto-calculated BOM + editable Actuals) */}
-        <div className="card mb-16">
-          <div className="tbl-top" style={{ minHeight: 46, padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h2 className="tbl-ttl" style={{ fontSize: '0.875rem' }}>
+        {/* 2. Material used (Auto-filled from BOM + editable Actuals) */}
+        <div className="card mb-12">
+          <div className="tbl-top dpr-sec-head">
+            <div className="dpr-sec-title-col">
+              <h2 className="tbl-ttl">
                 <i className="ph ph-package" />
-                Raw Material Used (BOM & Actual Consumption)
+                Raw Material Used (BOM &amp; Actual)
                 <span className="badge b-none">{consumptionTable.length}</span>
               </h2>
-              <span className="muted text-sm">
-                System (BOM) calculated from good + rejected pieces · type what was really used · Difference &gt; 5% requires a reason
+              <span className="muted text-xs">
+                Pre-filled from BOM · edit any material or quantity used · difference &gt; 5% requires a reason
               </span>
             </div>
-            {missingActual > 0 && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={sameAsBom}>
-                <i className="ph ph-equals" /> Same as BOM ({missingActual})
-              </button>
-            )}
-            {hasMissingReason && (
-              <span className="badge b-danger fw6">
-                <i className="ph ph-warning-circle" /> Difference &gt; 5% requires a reason
-              </span>
-            )}
+            <div className="dpr-sec-pills">
+              {editedCount > 0 && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={resetToBom}>
+                  <i className="ph ph-arrow-counter-clockwise" /> Reset to BOM ({editedCount})
+                </button>
+              )}
+              {missingReasonCount > 0 && (
+                <span className="badge b-bad fw6">
+                  <i className="ph ph-warning-circle" /> {missingReasonCount} reason needed
+                </span>
+              )}
+            </div>
           </div>
 
           {bomRows.missingCores?.length > 0 && (
-            <div className="banner error" role="alert" style={{ margin: '0 16px 12px' }}>
+            <div className="banner error" role="alert" style={{ margin: '0 0 12px' }}>
               <i className="ph ph-warning-circle" />
-              <span>No BOM settings for core type {bomRows.missingCores.join(', ')}: its material can't be worked out. Add it under Settings → BOM &amp; Recipes before saving.</span>
+              <span>No BOM settings for core type {bomRows.missingCores.join(', ')}: its material can&apos;t be worked out. Add it under Settings → BOM &amp; Recipes before saving.</span>
             </div>
           )}
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th style={{ width: '34%' }}>Material</th>
-                  <th className="r" style={{ width: 120 }}>System (BOM)</th>
-                  <th style={{ width: 130 }}>Actual used</th>
-                  <th className="r" style={{ width: 110 }}>Difference</th>
-                  <th>Reason (if different)</th>
-                  <th style={{ width: 36 }}><span className="sr-only">Action</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {consumptionTable.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', padding: '24px 16px' }} className="muted">
-                      <i className="ph ph-calculator" style={{ fontSize: '1.25rem', marginBottom: 4, display: 'block' }} />
-                      {removedKeys.size > 0
-                        ? 'All BOM raw materials were removed for this production. Press Restore removed BOM or Add extra material below.'
-                        : 'Enter good or rejected pieces above to calculate raw material consumption.'}
-                    </td>
-                  </tr>
-                ) : (
-                  consumptionTable.map((c, idx) => {
-                    const k = c.key
-                    const rowClass = c.isOverThreshold ? 'variance-alert' : ''
-                    const diffText = c.blank ? '—' : c.system_qty > 0
-                      ? `${c.diffPct > 0 ? '+' : ''}${c.diffPct.toFixed(1)}%`
-                      : (c.actual_qty > 0 ? '+100%' : '0%')
+          {[...removedKeys].map((rk) => (
+            <input key={rk} type="hidden" name="removed_consumption_row" value={rk} />
+          ))}
 
-                    return (
-                      <tr
-                        key={k}
-                        className={rowClass}
-                        style={c.isOverThreshold ? { background: 'rgba(239, 68, 68, 0.06)' } : undefined}
-                      >
-                        <td data-label="Material">
-                          <input type="hidden" name="consumption_row" value={k} />
-                          <input type="hidden" name={`c_layer_${k}`} value={c.layer_type} />
-                          <input type="hidden" name={`c_suggested_${k}`} value={c.suggested_mat_id || ''} />
-                          <input type="hidden" name={`c_system_${k}`} value={c.system_qty} />
-                          <input type="hidden" name={`c_uom_${k}`} value={c.uom} />
-                          <input type="hidden" name={`c_snapshot_${k}`} value={JSON.stringify(c.snapshot || {})} />
+          {consumptionTable.length === 0 ? (
+            <div className="dpr-empty-strip">
+              <span className="muted text-sm">
+                <i className="ph ph-calculator" />{' '}
+                {removedKeys.size > 0
+                  ? 'All BOM materials were removed for this entry.'
+                  : 'Enter good or rejected pieces above to calculate raw material consumption.'}
+              </span>
+              <div className="tbl-actions-left">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={addExtraMaterial} title="Chemicals, tape, packaging or anything else used">
+                  <i className="ph ph-plus" /> Add extra material
+                </button>
+                {removedKeys.size > 0 && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemovedKeys(new Set())}>
+                    <i className="ph ph-arrow-counter-clockwise" /> Restore removed BOM ({removedKeys.size})
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="tbl-wrap">
+                <table className="tbl dpr-rm-tbl">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '34%' }}>Material</th>
+                      <th style={{ width: 144 }}>Batch</th>
+                      <th className="r" style={{ width: 110 }}>System (BOM)</th>
+                      <th className="r" style={{ width: 138 }}>Actual used</th>
+                      <th className="r" style={{ width: 78 }}>Diff</th>
+                      <th>Reason (if different)</th>
+                      <th style={{ width: 52 }}><span className="sr-only">Action</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {consumptionTable.map((c) => {
+                      const k = c.key
+                      const matObj = matById.get(String(c.material_id))
+                      const pos = c.material_id ? planPosition[String(c.material_id)] : null
+                      const needsMat = !c.material_id && (c.system_qty > 0 || (Number(c.actual_qty) || 0) > 0)
+                      const needsReason = c.isOverThreshold && !String(c.reason || '').trim()
+                      const showBatch = BATCH_KINDS.has(matObj?.kind)
+                      const lineBatches = showBatch
+                        ? batchStock.filter((b) => String(b.material_id) === String(c.material_id) && String(b.store_id) === String(lineId))
+                        : []
+                      const otherBatches = showBatch
+                        ? batchStock.filter((b) => String(b.material_id) === String(c.material_id) && String(b.store_id) !== String(lineId))
+                        : []
+                      const orderedBatches = [...lineBatches, ...otherBatches]
+                      const namedLineBatches = lineBatches.filter((b) => b.batch_no && b.batch_no !== 'OPENING')
+                      const lineAvail = pos ? pos.line_stock : lineBatches.reduce((n, b) => n + (Number(b.qty) || 0), 0)
+                      const actNum = Number(c.actual_qty) || 0
+                      const isShortOnLine = Boolean(c.material_id && lineId && (pos || lineBatches.length > 0) && actNum > lineAvail + 0.05)
+                      const norm = (s) => String(s || '').trim().toUpperCase()
+                      const showBomHint = !c.isExtra && (!c.material_id || norm(matObj?.name) !== norm(c.layer_name))
+                      const hasMeta = c.is_coil || pos || showBomHint
 
-                          <div className="d-flex f-col gap-2">
-                            <div className="d-flex ai-c gap-6">
-                              <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{c.layer_name}</span>
-                              {c.is_coil && <span className="badge b-info" style={{ fontSize: '0.75rem' }}>Coil</span>}
-                            </div>
-                            <div className="w-full mt-4">
+                      const diffText = c.isExtra ? 'Extra'
+                        : c.blank ? '—'
+                        : Math.abs(c.diffPct) <= 0.05 ? 'BOM'
+                        : `${c.diffPct > 0 ? '+' : ''}${c.diffPct.toFixed(1)}%`
+
+                      return (
+                        <tr key={k} className={needsReason ? 'dpr-row-alert' : undefined}>
+                          <td data-label="Material">
+                            <input type="hidden" name="consumption_row" value={k} />
+                            <input type="hidden" name={`c_layer_${k}`} value={c.layer_type} />
+                            <input type="hidden" name={`c_suggested_${k}`} value={c.suggested_mat_id || ''} />
+                            <input type="hidden" name={`c_system_${k}`} value={c.system_qty} />
+                            <input type="hidden" name={`c_uom_${k}`} value={c.uom} />
+                            <input type="hidden" name={`c_snapshot_${k}`} value={JSON.stringify(c.snapshot || {})} />
+
+                            <div className="dpr-mat-cell">
                               <Combobox
                                 name={`c_material_${k}`}
                                 value={c.material_id}
                                 options={rmOptions}
-                                placeholder="Choose material..."
+                                placeholder="Choose material…"
+                                className={needsMat ? 'dpr-combo-bad' : ''}
                                 wide
-                                onChange={(v) => handleMaterialChange(k, v)}
+                                onChange={(v) => patchEdit(k, { material_id: v })}
                               />
+                              {hasMeta && (
+                                <div className="dpr-mat-meta">
+                                  {c.is_coil && <span className="badge b-info dpr-mini-badge">Coil</span>}
+                                  {showBomHint && <span className="text-xs muted">BOM: {c.layer_name}</span>}
+                                  {pos && (
+                                    <span className={`text-xs ${isShortOnLine ? 'dpr-warn-txt' : 'muted'}`}>
+                                      On line: {fmtQty(pos.line_stock)} {c.uom}{isShortOnLine ? ' · auto-issues diff' : ''}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        </td>
+                          </td>
 
-                        <td className="num va-m" data-label="System (BOM)">
-                          <span className="fw6">{c.system_qty.toLocaleString()}</span>{' '}
-                          <span className="muted text-xs">{c.uom}</span>
-                        </td>
+                          <td className="va-m" data-label="Batch">
+                            {showBatch ? (
+                              <>
+                                <input
+                                  key={`${k}-${c.material_id}-${lineId}`}
+                                  id={`c_batch_${k}`}
+                                  name={`c_batch_${k}`}
+                                  list={`dpr-batches-${k}`}
+                                  placeholder={namedLineBatches.length ? `Line: ${namedLineBatches[0].batch_no}` : 'Auto (FIFO)'}
+                                  aria-label={`Batch for ${matObj?.name || c.layer_name}`}
+                                  className="caps-input dpr-batch-in"
+                                />
+                                <datalist id={`dpr-batches-${k}`}>
+                                  {orderedBatches.map((b) => (
+                                    <option key={`${b.store_id}-${b.batch_no}`} value={b.batch_no}>
+                                      {`${String(b.store_id) === String(lineId) ? 'On line' : b.store}: ${fmtQty(b.qty)} left`}
+                                    </option>
+                                  ))}
+                                </datalist>
+                              </>
+                            ) : (
+                              <span className="muted">—</span>
+                            )}
+                          </td>
 
-                        <td className="va-m" data-label="Actual used">
-                          <div className="d-flex ai-c gap-4">
+                          <td className="num va-m" data-label="System (BOM)">
+                            {c.isExtra ? <span className="muted">—</span> : (
+                              <>
+                                <span className="fw6">{fmtQty(c.system_qty)}</span>{' '}
+                                <span className="muted text-xs">{c.uom}</span>
+                              </>
+                            )}
+                          </td>
+
+                          <td className="va-m" data-label="Actual used">
+                            <div className="dpr-uom-in">
+                              <input
+                                name={`c_actual_${k}`}
+                                type="number"
+                                inputMode="decimal"
+                                min={0}
+                                step="any"
+                                value={c.actual_qty}
+                                placeholder={c.system_qty > 0 ? String(c.system_qty) : '0'}
+                                required={c.system_qty > 0}
+                                onChange={(e) => patchEdit(k, { actual_qty: e.target.value, edited: true })}
+                                aria-label="Actual quantity used"
+                                className={`dpr-qty-in${c.blank && c.system_qty > 0 ? ' dpr-input-bad' : ''}`}
+                              />
+                              <span className="muted text-xs">{c.uom}</span>
+                            </div>
+                          </td>
+
+                          <td className="num va-m" data-label="Difference">
+                            <span
+                              className={`badge ${
+                                c.isExtra ? 'b-info'
+                                  : c.isOverThreshold ? 'b-bad'
+                                  : !c.blank && Math.abs(c.diffPct) > 0.05 ? 'b-warn'
+                                  : 'b-none'
+                              }`}
+                            >
+                              {diffText}
+                            </span>
+                            {!c.blank && !c.isExtra && Math.abs(c.diffQty) > 0.05 && (
+                              <div className="muted text-xs mt-2">
+                                {c.diffQty > 0 ? `+${fmtQty(c.diffQty)}` : fmtQty(c.diffQty)} {c.uom}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="va-m" data-label="Reason">
                             <input
-                              name={`c_actual_${k}`}
-                              type="number"
-                              inputMode="decimal"
-                              min={0}
-                              step="any"
-                              value={c.actual_qty}
-                              placeholder={c.system_qty > 0 ? String(c.system_qty) : undefined}
-                              required={c.system_qty > 0}
-                              onChange={(e) => handleActualChange(k, e.target.value)}
-                              aria-label="Actual quantity used"
-                              style={{
-                                textAlign: 'right',
-                                fontWeight: 600,
-                                borderColor: c.isOverThreshold || (c.blank && c.system_qty > 0) ? 'var(--red)' : undefined,
-                              }}
-                            />
-                            <span className="muted text-xs" style={{ width: 24 }}>{c.uom}</span>
-                          </div>
-                        </td>
-
-                        <td className="num va-m" data-label="Difference">
-                          <span
-                            className={`badge ${
-                              c.isOverThreshold
-                                ? 'b-danger'
-                                : Math.abs(c.diffPct) > 0.05
-                                ? 'b-warn'
-                                : 'b-none'
-                            }`}
-                            style={{ fontWeight: 600 }}
-                          >
-                            {diffText}
-                          </span>
-                          {!c.blank && (
-                            <div className="muted text-xs mt-2">
-                              {c.diffQty > 0 ? `+${c.diffQty}` : c.diffQty} {c.uom}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="va-m" data-label="Reason">
-                          <input
-                            name={`c_reason_${k}`}
-                            value={c.reason}
-                            placeholder={c.isOverThreshold ? 'Required: over 5% variance…' : 'Optional notes…'}
-                            aria-label="Reason for variance"
-                            onChange={(e) => handleReasonChange(k, e.target.value)}
-                            required={c.isOverThreshold}
-                            style={{
-                              borderColor: c.isOverThreshold && !c.reason ? 'var(--red)' : undefined,
-                              background: c.isOverThreshold && !c.reason ? 'rgba(239, 68, 68, 0.04)' : undefined,
-                            }}
-                          />
-                        </td>
-
-                        <td className="va-m" data-label="">
-                          <button
-                            type="button"
-                            className="btn-link danger"
-                            title={c.isExtra ? 'Remove extra material' : 'Remove material for this production only'}
-                            aria-label={c.isExtra ? 'Remove extra material' : `Remove ${c.layer_name}`}
-                            onClick={() => {
-                              if (c.isExtra) {
-                                setExtraUsage((prev) => prev.filter((x) => x.key !== k))
-                              } else {
-                                setRemovedKeys((prev) => new Set(prev).add(k))
+                              name={`c_reason_${k}`}
+                              value={c.reason}
+                              placeholder={
+                                c.isExtra && actNum > 0 ? 'Required: why extra material…'
+                                  : c.isOverThreshold ? 'Required: over 5% variance…'
+                                  : 'Optional note…'
                               }
-                              setUserEdits((prev) => {
-                                const n = { ...prev }
-                                delete n[k]
-                                return n
-                              })
-                            }}
-                          >
-                            <i className="ph ph-trash" />
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-          <div className="tbl-actions-bar" style={{ padding: '8px 16px' }}>
-            {[...removedKeys].map((rk) => (
-              <input key={rk} type="hidden" name="removed_consumption_row" value={rk} />
-            ))}
-            <div className="tbl-actions-left">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  const key = `extra-${++next.current}`
-                  setExtraUsage((prev) => [...prev, { key, material_id: '', actual_qty: '', reason: '' }])
-                }}
-              >
-                <i className="ph ph-plus" /> Add extra material (chemicals, tape, packaging)
-              </button>
-              {removedKeys.size > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setRemovedKeys(new Set())}
-                >
-                  <i className="ph ph-arrow-counter-clockwise" /> Restore removed BOM ({removedKeys.size})
-                </button>
-              )}
-            </div>
-          </div>
+                              aria-label="Reason for variance"
+                              onChange={(e) => patchEdit(k, { reason: e.target.value })}
+                              required={c.isOverThreshold}
+                              className={needsReason ? 'dpr-input-bad' : undefined}
+                            />
+                          </td>
+
+                          <td className="va-m" data-label="">
+                            <button
+                              type="button"
+                              className="btn-link danger"
+                              title={c.isExtra ? 'Remove extra material' : 'Remove material for this production only'}
+                              aria-label={c.isExtra ? 'Remove extra material' : `Remove ${c.layer_name}`}
+                              onClick={() => {
+                                if (c.isExtra) setExtraUsage((prev) => prev.filter((x) => x.key !== k))
+                                else setRemovedKeys((prev) => new Set(prev).add(k))
+                                setUserEdits((prev) => {
+                                  const n = { ...prev }
+                                  delete n[k]
+                                  return n
+                                })
+                              }}
+                            >
+                              <i className="ph ph-trash" />
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="tbl-actions-bar">
+                <div className="tbl-actions-left">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={addExtraMaterial} title="Chemicals, tape, packaging or anything else used">
+                    <i className="ph ph-plus" /> Add extra material
+                  </button>
+                  {removedKeys.size > 0 && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemovedKeys(new Set())}>
+                      <i className="ph ph-arrow-counter-clockwise" /> Restore removed BOM ({removedKeys.size})
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* 3. Wastage / scrap generated: output weighed off the line, into the Scrap Yard (not extra RM use) */}
-        <div className="card mb-16">
-          <div className="tbl-top" style={{ minHeight: 46, padding: '10px 16px' }}>
-            <div>
-              <h2 className="tbl-ttl" style={{ fontSize: '0.875rem' }}>
+        {/* 3. Wastage / scrap generated: output weighed off the line, into the Scrap store */}
+        <div className="card">
+          <div className="tbl-top dpr-sec-head">
+            <div className="dpr-sec-title-col">
+              <h2 className="tbl-ttl">
                 <i className="ph ph-recycle" />
                 Wastage / Scrap Generated
-                {scrapTotal > 0 && <span className="badge b-none">{scrapTotal.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg</span>}
+                {scrapTotal > 0 && <span className="badge b-none">{fmtQty(scrapTotal)} kg</span>}
               </h2>
-              <span className="muted text-sm">
-                Weigh the scrap that came off the line this shift. It goes into the plant&apos;s Scrap store; lines left empty are not saved.
+              <span className="muted text-xs">
+                Optional · weigh scrap off the line into the Scrap store (empty lines are not saved)
               </span>
             </div>
+            {scrapTable.length === 0 && (
+              <div className="dpr-sec-pills">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={addScrapLine}>
+                  <i className="ph ph-plus" /> Add scrap line
+                </button>
+              </div>
+            )}
           </div>
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th style={{ width: '22%' }}>Scrap type</th>
-                  <th style={{ width: '30%' }}>Scrap material</th>
-                  <th className="r" style={{ width: 110 }}>Expected (BOM)</th>
-                  <th style={{ width: 130 }}>Actual weighed</th>
-                  <th>Note</th>
-                  <th style={{ width: 36 }}><span className="sr-only">Remove</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {scrapTable.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="muted" style={{ textAlign: 'center', padding: '20px 16px' }}>
-                      Enter pieces above to see the scrap the BOM expects, or add a scrap line below.
-                    </td>
-                  </tr>
-                ) : scrapTable.map((s) => (
-                  <tr key={s.key}>
-                    <td data-label="Scrap type">
-                      <input type="hidden" name="w_row" value={s.key} />
-                      <input type="hidden" name={`w_type_${s.key}`} value={s.scrap_type} />
-                      <span className="fw6">{s.label}</span>
-                    </td>
-                    <td data-label="Scrap material">
-                      <Combobox
-                        name={`w_material_${s.key}`}
-                        value={s.material_id}
-                        options={scrapOptions}
-                        placeholder={scrapOptions.length ? 'Choose scrap material…' : 'Run migrate-022.sql first'}
-                        wide
-                        onChange={(v) => setScrap(s, 'material_id', v)}
-                      />
-                    </td>
-                    <td className="num va-m" data-label="Expected (BOM)">
-                      {s.expected_kg > 0 ? <><span className="fw6">{s.expected_kg.toLocaleString()}</span> <span className="muted text-xs">KG</span></> : <span className="muted">—</span>}
-                    </td>
-                    <td className="va-m" data-label="Actual weighed">
-                      <div className="d-flex ai-c gap-4">
-                        <input
-                          name={`w_actual_${s.key}`}
-                          type="number"
-                          inputMode="decimal"
-                          min={0}
-                          step="any"
-                          placeholder="Weigh"
-                          aria-label={`Actual ${s.label} weighed (kg)`}
-                          value={s.actual_kg}
-                          onChange={(e) => setScrap(s, 'actual_kg', e.target.value)}
-                          style={{ textAlign: 'right', fontWeight: 600 }}
-                        />
-                        <span className="muted text-xs" style={{ width: 24 }}>KG</span>
-                      </div>
-                    </td>
-                    <td className="va-m" data-label="Note">
-                      <input
-                        name={`w_note_${s.key}`}
-                        value={s.note}
-                        placeholder="Optional notes…"
-                        aria-label={`Note for ${s.label}`}
-                        onChange={(e) => setScrap(s, 'note', e.target.value)}
-                      />
-                    </td>
-                    <td className="va-m" data-label="">
-                      {s.scrap_type === 'OTHER' && (
-                        <button type="button" className="btn-link danger" title="Remove scrap line" aria-label="Remove scrap line"
-                          onClick={() => setOtherScrap((prev) => prev.filter((o) => o.key !== s.key))}>
-                          <i className="ph ph-trash" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              {scrapTable.length > 0 && (
-                <tfoot>
-                  <tr>
-                    <th colSpan={2} className="fw7">Total</th>
-                    <th className="num fw7">{scrapExpected ? `${scrapExpected.toLocaleString(undefined, { maximumFractionDigits: 1 })} KG` : '—'}</th>
-                    <th className="num fw7">{scrapTotal ? `${scrapTotal.toLocaleString(undefined, { maximumFractionDigits: 1 })} KG` : '—'}</th>
-                    <th colSpan={2}></th>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
-          <div className="tbl-actions-bar" style={{ padding: '8px 16px' }}>
-            <div className="tbl-actions-left">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setOtherScrap((prev) => [...prev, { key: `other-${++next.current}`, material_id: '', actual_kg: '', note: '' }])}
-              >
-                <i className="ph ph-plus" /> Add scrap line
-              </button>
-            </div>
-          </div>
+
+          {scrapTable.length > 0 && (
+            <>
+              <div className="tbl-wrap">
+                <table className="tbl dpr-scrap-tbl">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '20%' }}>Scrap type</th>
+                      <th style={{ width: '28%' }}>Scrap material</th>
+                      <th className="r" style={{ width: 114 }}>Expected (BOM)</th>
+                      <th className="r" style={{ width: 140 }}>Actual weighed</th>
+                      <th>Note</th>
+                      <th style={{ width: 52 }}><span className="sr-only">Remove</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {scrapTable.map((s) => {
+                      const needsMat = (Number(s.actual_kg) || 0) > 0 && !s.material_id
+                      return (
+                        <tr key={s.key}>
+                          <td data-label="Scrap type">
+                            <input type="hidden" name="w_row" value={s.key} />
+                            <input type="hidden" name={`w_type_${s.key}`} value={s.scrap_type} />
+                            <span className="fw6">{s.label}</span>
+                          </td>
+                          <td data-label="Scrap material">
+                            <Combobox
+                              name={`w_material_${s.key}`}
+                              value={s.material_id}
+                              options={scrapOptions}
+                              placeholder={scrapOptions.length ? 'Choose scrap material…' : 'Run migrate-022.sql first'}
+                              className={needsMat ? 'dpr-combo-bad' : ''}
+                              wide
+                              onChange={(v) => setScrap(s, 'material_id', v)}
+                            />
+                          </td>
+                          <td className="num va-m" data-label="Expected (BOM)">
+                            {s.expected_kg > 0 ? <><span className="fw6">{fmtQty(s.expected_kg)}</span> <span className="muted text-xs">KG</span></> : <span className="muted">—</span>}
+                          </td>
+                          <td className="va-m" data-label="Actual weighed">
+                            <div className="dpr-uom-in">
+                              <input
+                                name={`w_actual_${s.key}`}
+                                type="number"
+                                inputMode="decimal"
+                                min={0}
+                                step="any"
+                                placeholder="Weigh"
+                                aria-label={`Actual ${s.label} weighed (kg)`}
+                                value={s.actual_kg}
+                                onChange={(e) => setScrap(s, 'actual_kg', e.target.value)}
+                                className="dpr-qty-in"
+                              />
+                              <span className="muted text-xs">KG</span>
+                            </div>
+                          </td>
+                          <td className="va-m" data-label="Note">
+                            <input
+                              name={`w_note_${s.key}`}
+                              value={s.note}
+                              placeholder="Optional notes…"
+                              aria-label={`Note for ${s.label}`}
+                              onChange={(e) => setScrap(s, 'note', e.target.value)}
+                            />
+                          </td>
+                          <td className="va-m" data-label="">
+                            {s.scrap_type === 'OTHER' && (
+                              <button
+                                type="button"
+                                className="btn-link danger"
+                                title="Remove scrap line"
+                                aria-label="Remove scrap line"
+                                onClick={() => setOtherScrap((prev) => prev.filter((o) => o.key !== s.key))}
+                              >
+                                <i className="ph ph-trash" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th colSpan={2} className="fw7">Total</th>
+                      <th className="num fw7">{scrapExpected ? `${fmtQty(scrapExpected)} KG` : '—'}</th>
+                      <th className="num fw7">{scrapTotal ? `${fmtQty(scrapTotal)} KG` : '—'}</th>
+                      <th colSpan={2}></th>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div className="tbl-actions-bar">
+                <div className="tbl-actions-left">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={addScrapLine}>
+                    <i className="ph ph-plus" /> Add scrap line
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </ActionForm>
 

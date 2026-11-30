@@ -208,12 +208,12 @@ export default async function Dashboard() {
                         <td className="num fw6 nowrap r">{money(o.total)}</td>
                         <td className="nowrap r">
                           {needPi ? (
-                            <Link prefetch={false} href={`/orders?view=${o.id}&open_batch_pi=1`} className="btn btn-xs btn-success">
-                              <i className="ph ph-receipt" />Make PI
+                            <Link prefetch={false} href={`/orders?view=${o.id}&open_batch_pi=1`} className="btn btn-xs btn-success" title="Make PI">
+                              <i className="ph ph-receipt" />PI
                             </Link>
                           ) : needTax ? (
-                            <Link prefetch={false} href={`/orders?view=${o.id}`} className="btn btn-xs btn-warn">
-                              <i className="ph ph-upload-simple" />Upload Invoice
+                            <Link prefetch={false} href={`/orders?view=${o.id}`} className="btn btn-xs btn-warn" title="Upload invoice">
+                              <i className="ph ph-upload-simple" />INV
                             </Link>
                           ) : (
                             <Link prefetch={false} href={`/orders?view=${o.id}`} className="btn btn-xs btn-ghost">

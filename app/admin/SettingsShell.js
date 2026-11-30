@@ -11,6 +11,8 @@ const ADMIN_NAV = [
   { href: '/admin/stores', label: 'Stores & Lines', icon: 'ph-warehouse' },
   { href: '/admin/materials', label: 'Materials', icon: 'ph-package' },
   { href: '/admin/vendors', label: 'Vendors', icon: 'ph-truck' },
+  { href: '/admin/qc_forms', label: 'QC formats', icon: 'ph-clipboard-text' },
+  { href: '/admin/qc_checks', label: 'QC checks', icon: 'ph-list-checks' },
   { href: '/admin/bom', label: 'BOM & Recipes', icon: 'ph-receipt' },
   { href: '/admin/users', label: 'Users', icon: 'ph-users-three' },
   { href: '/admin/activity', label: 'Activity Log', icon: 'ph-clock-counter-clockwise' },

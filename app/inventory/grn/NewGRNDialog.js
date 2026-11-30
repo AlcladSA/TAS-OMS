@@ -37,7 +37,7 @@ export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, clos
     return (
       <RouteDialog
         icon="ph-truck"
-        title="Receive Goods"
+        title="GRN"
         closeHref={closeHref}
       >
         {selectedPoId && (
@@ -157,7 +157,7 @@ export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, clos
   return (
     <RouteDialog
       icon="ph-truck"
-      title="Receive Goods"
+      title="GRN"
       header={dialogHeader}
       footer={footer}
       closeHref={closeHref}

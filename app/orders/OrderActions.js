@@ -31,7 +31,7 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
       {/* Pending Approval */}
       {o.status === 'PENDING' && can(me, 'approver') && (
         <>
-          <Modal title={`Reject ${o.quote_no}`} icon="ph-x-circle" label="Reject" btnIcon="ph-x-circle" btnClass={`btn btn-danger${size}`} size="small">
+          <Modal title={`Reject ${o.quote_no}`} icon="ph-x-circle" label="Reject" ariaLabel={`Reject ${o.quote_no}`} btnIcon="ph-x-circle" btnClass={sm ? 'btn btn-danger btn-sm ic-only' : 'btn btn-danger'} size="small">
             <form action={async (fd) => {
               onAction?.(o.id, 'REJECT')
               await decide(fd)
@@ -47,7 +47,7 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
               <ModalFoot label="Reject" icon="ph-x-circle" cls="btn-danger" />
             </form>
           </Modal>
-          <Modal title={`Approve ${o.quote_no}`} icon="ph-seal-check" label="Approve" btnIcon="ph-check-circle" btnClass={`btn btn-success${size}`} size="small">
+          <Modal title={`Approve ${o.quote_no}`} icon="ph-seal-check" label="Approve" ariaLabel={`Approve ${o.quote_no}`} btnIcon="ph-check-circle" btnClass={sm ? 'btn btn-success btn-sm ic-only' : 'btn btn-success'} size="small">
             <form action={async (fd) => {
               onAction?.(o.id, 'APPROVE')
               await decide(fd)
@@ -66,8 +66,10 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
 
       {/* Approved but nothing is marked ready yet: link directly to Production Floor */}
       {approved && dispatchOpen(o) && readyLines.length === 0 && can(me, 'plant') && (
-        <Link prefetch={false} href={`/dispatch?q=${o.quote_no}`} className={`btn btn-ghost${size}`} title="Open Dispatch Items to mark finished pieces ready">
-          <i className="ph ph-truck" />{sm ? 'Ready' : 'Ready to Ship'}
+        // List rows: a purple factory icon (a link: the plant does this step); the order dialog keeps the words.
+        <Link prefetch={false} href={`/dispatch?q=${o.quote_no}`} className={sm ? 'btn btn-plant btn-sm ic-only' : 'btn btn-ghost'}
+          title="At the plant: open Dispatch Items to mark finished pieces ready" aria-label={`${o.quote_no} is at the plant: open Dispatch Items`}>
+          <i className={`ph ${sm ? 'ph-factory' : 'ph-truck'}`} /><span>Ready to Ship</span>
         </Link>
       )}
 
@@ -79,7 +81,7 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
       {/* Per-batch PI and tax invoice. In the order dialog they sit on each batch row instead (inDialog). */}
       {approved && can(me, 'accounts') && !(inDialog && o.batches?.length) && (sm ? pendingPIBatches.slice(0, 1) : pendingPIBatches).map((batch) => (
         <PiAction key={batch.id} o={o} batch={batch} back={back} size={size} autoOpen={String(openBatchPi) === String(batch.id)}
-          label={`Make PI${pendingPIBatches.length > 1 ? (sm ? ` (${pendingPIBatches.length})` : ` (${batch.do_no || `#${batch.batch_no}`})`) : ''}`} />
+          label={`PI${pendingPIBatches.length > 1 ? (sm ? ` (${pendingPIBatches.length})` : ` (${batch.do_no || `#${batch.batch_no}`})`) : ''}`} />
       ))}
       {/* List rows show one next step only: when a PI is waiting, its tax invoices come after it */}
       {approved && can(me, 'accounts') && !(sm && pendingPIBatches.length) && (() => {
@@ -89,12 +91,12 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
           const missing = list.filter((b) => !(b ? b.tax_invoice_path : o.tax_invoice_path))
           return missing.slice(0, 1).map((b) => (
             <TaxAction key={b?.id || 'order'} o={o} b={b} back={back} size={size}
-              label={`Upload Invoice${missing.length > 1 ? ` (1 of ${missing.length})` : ''}`} />
+              label={<>INV{missing.length > 1 && <span className="btn-count">{missing.length}</span>}</>} />
           ))
         }
         return list.map((b) => {
           const cur = b ? b.tax_invoice_path : o.tax_invoice_path
-          return <TaxAction key={b?.id || 'order'} o={o} b={b} back={back} size={size} label={`${cur ? 'Replace Invoice' : 'Upload Invoice'}${b?.pi_no ? ` (${b.pi_no})` : ''}`} />
+          return <TaxAction key={b?.id || 'order'} o={o} b={b} back={back} size={size} label={`${cur ? 'Replace Invoice' : 'Invoice'}${b?.pi_no ? ` (${b.pi_no})` : ''}`} />
         })
       })()}
 
@@ -106,7 +108,7 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
         const unpaid = bs.filter((b) => b.pi_no && b.paid != null && payState(b.inv_total, b.paid).state !== 'PAID')
         return unpaid.slice(0, sm ? 1 : unpaid.length).map((b) => (
           <PaymentAction key={b.id} o={o} b={b} back={back} size={size}
-            label={`Record Payment${unpaid.length > 1 ? (sm ? ` (1 of ${unpaid.length})` : ` (${b.pi_no})`) : ''}`} />
+            label={`Record Payment${unpaid.length > 1 ? (sm ? ` (1/${unpaid.length})` : ` (${b.pi_no})`) : ''}`} />
         ))
       })()}
     </>
@@ -116,13 +118,16 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
 // Ship: makes a Delivery Order from lines the plant marked ready (Orders and Production Floor). o: { id, quote_no };
 // lines: that order's lines with ready pieces not shipped yet (each starts at its ready quantity).
 export function ShipAction({ o, lines, back, size = '', label }) {
+  // Truck icon + "08" on the button (blue, one width); "Ship 8 PCS" is its tooltip and screen-reader name.
+  const n = int(lines.reduce((t, it) => t + Math.min(readyOf(it), balanceOf(it)), 0))
   return (
     <Modal
       title={`Ship ${o.quote_no} — Delivery Order`}
       icon="ph-truck"
-      label={label || `Ship (${int(lines.reduce((n, it) => n + Math.min(readyOf(it), balanceOf(it)), 0))} PCS ready)`}
+      label={label || String(n).padStart(2, '0')}
+      ariaLabel={`Ship ${n} PCS`}
       btnIcon="ph-truck"
-      btnClass={`btn btn-primary${size}`}
+      btnClass={`btn btn-info ship-btn${size}`}
       size="large"
     >
       <form action={generateBatchDO}>
@@ -214,7 +219,7 @@ export function ShipAction({ o, lines, back, size = '', label }) {
 }
 
 // Generate PI for one DO batch (row action in the order dialog, footer / list action elsewhere).
-export function PiAction({ o, batch, back, label = 'Make PI', size = ' btn-sm', autoOpen }) {
+export function PiAction({ o, batch, back, label = 'PI', size = ' btn-sm', autoOpen }) {
   // The reason box appears (and is required) only once a unit price differs from the quotation.
   const [changed, setChanged] = useState(false)
   const check = (e) => {
@@ -226,6 +231,7 @@ export function PiAction({ o, batch, back, label = 'Make PI', size = ' btn-sm', 
       title={`Make Proforma Invoice for ${batch.do_no || `Batch #${batch.batch_no}`}`}
       icon="ph-receipt"
       label={label}
+      ariaLabel={`Make PI for ${batch.do_no || `batch #${batch.batch_no}`}`}
       btnIcon="ph-receipt"
       btnClass={`btn btn-success${size}`}
       size="large"
@@ -309,7 +315,8 @@ export function TaxAction({ o, b, back, label, size = ' btn-sm' }) {
     <Modal
       title={`${cur ? 'Replace' : 'Attach'} tax invoice for ${b?.pi_no || o.quote_no}`}
       icon="ph-upload-simple"
-      label={label || (cur ? 'Replace Invoice' : 'Upload Invoice')}
+      label={label || (cur ? 'Replace Invoice' : 'Invoice')}
+      ariaLabel={`${cur ? 'Replace' : 'Upload'} invoice${b?.pi_no ? ` for ${b.pi_no}` : ''}`}
       btnIcon="ph-upload-simple"
       btnClass={`btn ${cur ? 'btn-ghost' : 'btn-warn'}${size}`}
     >
