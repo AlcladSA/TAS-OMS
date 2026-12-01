@@ -11,12 +11,10 @@ export default function ReportsHead({ tab, p, exports = [], periodless }) {
     <div className="reports-bar">
       <div>
         <h1 className="rpt-title">{TITLES[tab]}</h1>
-        <div className="rpt-period">{periodless ? 'As of now' : p.from === p.to ? day(p.from) : `${day(p.from)} to ${day(p.to)}`}</div>
+        <div className="rpt-period">{periodless ? 'Right now, whatever the period' : p.from === p.to ? day(p.from) : `${day(p.from)} to ${day(p.to)}`}</div>
       </div>
       <div className="reports-bar-acts">
-        {periodless ? (
-          <span className="sub text-sm">Live: what is waiting right now, whatever the period.</span>
-        ) : (
+        {!periodless && (
           <form action={base} className="reports-dr-form">
             <DateRange from={p.from} to={p.to} />
           </form>

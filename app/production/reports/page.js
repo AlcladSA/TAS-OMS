@@ -251,14 +251,16 @@ export default async function Reports({ searchParams }) {
       <ProdTabs tab="reports" missing={missing} />
 
       {/* ── Sub Navigation Tabs ── */}
-      <div className="card" style={{ marginBottom: 12, padding: '10px 16px' }}>
-        <div className="d-flex jc-sb ai-c f-wrap gap-12">
+      <div className="reports-bar">
+        <div>
           <h1 className="rpt-title">
             {{ output: 'Output and yield', consumption: 'Day-wise consumption', variance: 'Consumption variance (BOM vs actual)', scrap: 'Wastage and scrap' }[subview] || 'Production report'}
             {subview === 'variance' && overThresholdCount > 0 && <span className="badge b-bad ml-6">{overThresholdCount} &gt;5%</span>}
           </h1>
-
-          <form className="page-head" action="/production/reports" style={{ margin: 0, padding: 0 }}>
+          <div className="rpt-period">{from === to ? day(from) : `${day(from)} to ${day(to)}`}</div>
+        </div>
+        <div className="reports-bar-acts">
+          <form action="/production/reports">
             <input type="hidden" name="tab" value={subview} />
             <DateRange from={from} to={to} />
           </form>
@@ -276,7 +278,7 @@ export default async function Reports({ searchParams }) {
           </div>
 
           <div className="card">
-            <div className="tbl-top"><h2 className="tbl-ttl"><i className="ph ph-chart-bar" />Output {day(from)} – {day(to)}</h2></div>
+            <div className="tbl-top"><h2 className="tbl-ttl">Output by shift</h2></div>
             <div className="tbl-wrap">
               <table className="tbl">
                 <thead><tr><th>Date</th><th>Shift</th><th>Line</th><th className="r">Good pcs</th><th className="r">Good M2</th><th className="r">Rejected</th><th className="r">Rejection</th><th className="r">QC pass / B / rej</th></tr></thead>
@@ -301,7 +303,7 @@ export default async function Reports({ searchParams }) {
 
           <div className="card mt-20">
             <div className="tbl-top">
-              <h2 className="tbl-ttl"><i className="ph ph-gauge" />Lines: RM issued vs used, and yield</h2>
+              <h2 className="tbl-ttl">By line: RM issued, RM used and yield</h2>
               <span className="muted text-sm">Mixed units are added as they are (mostly KG). Yield = RM used ÷ good M2 made.</span>
             </div>
             <div className="tbl-wrap">
@@ -342,34 +344,30 @@ export default async function Reports({ searchParams }) {
           <div className="stats">
             <div className="stat">
               <div className="stat-n">{qty(Math.round(totalSystemQty))}</div>
-              <div className="stat-l">System BOM (KG/M²)</div>
+              <div className="stat-l">BOM quantity (KG / M²)</div>
             </div>
             <div className="stat">
               <div className="stat-n fw7">{qty(Math.round(totalActualQty))}</div>
-              <div className="stat-l">Actual Confirmed (KG/M²)</div>
+              <div className="stat-l">Actual used (KG / M²)</div>
             </div>
             <div className="stat">
               <div className={`stat-n ${totalDiffQty > 0 ? 'co' : ''}`}>
                 {totalDiffQty > 0 ? `+${qty(Math.round(totalDiffQty))}` : qty(Math.round(totalDiffQty))}
               </div>
-              <div className="stat-l">Net Quantity Variance</div>
+              <div className="stat-l">Difference</div>
             </div>
             <div className="stat">
               <div className={`stat-n ${totalVarianceSar > 0 ? 'co' : ''}`}>
                 {totalVarianceSar !== 0 ? `${money(totalVarianceSar)} SAR` : '0 SAR'}
               </div>
-              <div className="stat-l">Variance Value (SAR)</div>
+              <div className="stat-l">Value of the difference (SAR)</div>
             </div>
           </div>
 
           <div className="card">
             <div className="tbl-top">
-              <h2 className="tbl-ttl">
-                <i className="ph ph-scales" />Material Consumption Variance {day(from)} – {day(to)}
-                <span className="badge b-none">{varianceList.length} rows</span>
-              </h2>
               <span className="muted text-sm">
-                Red rows highlight variances greater than 5% with mandatory supervisor reasons
+                {varianceList.length} {varianceList.length === 1 ? 'row' : 'rows'}. A red row is more than 5% over the BOM and needs the supervisor&apos;s reason.
               </span>
             </div>
 
@@ -495,15 +493,15 @@ export default async function Reports({ searchParams }) {
             <div className="stat"><div className="stat-n">{kg(st.used)}</div><div className="stat-l">RM used (KG)</div></div>
             <div className="stat">
               <div className={`stat-n ${st.extra > 0 ? 'co' : ''}`}>{st.extra > 0 ? '+' : ''}{kg(st.extra)}</div>
-              <div className="stat-l">Extra RM use (actual − BOM, KG)</div>
+              <div className="stat-l">Extra RM used over BOM (KG)</div>
             </div>
             <div className="stat"><div className="stat-n">{kg(st.scrap)}</div><div className="stat-l">Scrap out (KG) · BOM {kg(st.exp)}</div></div>
-            <div className="stat"><div className="stat-n">{st.used > 0 ? pct(st.used - st.scrap, st.used) : '—'}</div><div className="stat-l">Material yield (RM used − scrap) ÷ RM used</div></div>
+            <div className="stat"><div className="stat-n">{st.used > 0 ? pct(st.used - st.scrap, st.used) : '—'}</div><div className="stat-l">Material yield</div></div>
           </div>
 
           <div className="card">
             <div className="tbl-top">
-              <h2 className="tbl-ttl"><i className="ph ph-recycle" />Wastage &amp; scrap per DPR {day(from)} – {day(to)}</h2>
+              <h2 className="tbl-ttl">Per production report (DPR)</h2>
               <a href={`/production/reports/export?kind=scrap&from=${from}&to=${to}`} className="btn btn-ghost btn-sm ic-only" title="Export CSV" aria-label="Export CSV"><i className="ph ph-download-simple" /><span>Export</span></a>
             </div>
             <div className="tbl-wrap">

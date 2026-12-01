@@ -20,7 +20,7 @@ const COLS = [
 
 // Quotes per salesperson or customer in the period. rows come from sales().bySales / .byCustomer
 // (already by approved value); a click on a header sorts by that column, a second click reverses it.
-export default function SalesTable({ title, icon, rows, nameLabel, showCode, empty, children }) {
+export default function SalesTable({ icon, rows, nameLabel, showCode, empty, children }) {
   const [sort, setSort] = useState({ key: 'value', desc: true })
   const max = Math.max(...rows.map((g) => g.value), 1)
   const sum = (k) => rows.reduce((s, g) => s + g[k], 0)
@@ -43,10 +43,7 @@ export default function SalesTable({ title, icon, rows, nameLabel, showCode, emp
   }
   return (
     <div className="card">
-      <div className="tbl-top">
-        <h2 className="tbl-ttl"><i className={`ph ${icon}`} />{title} <span className="badge b-none">{rows.length}</span></h2>
-        {children}
-      </div>
+      {children && <div className="tbl-top">{children}<span className="muted text-sm">{rows.length} {rows.length === 1 ? 'row' : 'rows'}</span></div>}
       <div className="tbl-wrap">
         <table className="tbl sales-tbl">
           <thead>

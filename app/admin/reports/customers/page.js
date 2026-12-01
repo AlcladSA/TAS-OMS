@@ -18,7 +18,7 @@ export default async function Customers({ searchParams }) {
   return (
     <>
       <ReportsHead tab="customers" p={p} exports={[['orders', 'Orders'], ['lines', 'Order lines']]} />
-      <SalesTable title="By customer" icon="ph-storefront" nameLabel="Customer" showCode rows={rows}
+      <SalesTable icon="ph-storefront" nameLabel="Customer" showCode rows={rows}
         empty={term ? `No customer matches “${term}”` : 'No quotes in this period'}>
         <form className="tbl-filters">
           <input type="hidden" name="from" value={p.from} />

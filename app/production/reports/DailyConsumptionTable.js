@@ -111,7 +111,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
       <div className="stats">
         <div className="stat">
           <div className="stat-n">{qty(Math.round(currentTotals.totalKg))} <span className="text-sm fw4 muted">KG</span></div>
-          <div className="stat-l">Total Raw Material Consumed</div>
+          <div className="stat-l">Raw material used</div>
           <div className="stat-sub">
             {qty(Math.round(currentTotals.topCoilKg + currentTotals.bottomCoilKg))} KG Coils · {qty(Math.round(currentTotals.coreKg))} KG Core
           </div>
@@ -119,7 +119,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
 
         <div className="stat">
           <div className="stat-n fw7">{money(currentTotals.goodM2)} <span className="text-sm fw4 muted">M²</span></div>
-          <div className="stat-l">Panels Produced</div>
+          <div className="stat-l">Panels made</div>
           <div className="stat-sub">{qty(currentTotals.goodPcs)} good pieces</div>
         </div>
 
@@ -128,13 +128,13 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
             {currentTotals.avgKgPerM2 > 0 ? currentTotals.avgKgPerM2.toFixed(2) : '—'}{' '}
             <span className="text-sm fw4 muted">KG/M²</span>
           </div>
-          <div className="stat-l">Specific Consumption Rate</div>
+          <div className="stat-l">KG used per M²</div>
           <div className="stat-sub">Standard ACP density ~4.8 – 5.5</div>
         </div>
 
         <div className="stat">
           <div className="stat-n">{qty(Math.round(currentTotals.filmM2))} <span className="text-sm fw4 muted">M²</span></div>
-          <div className="stat-l">Protective Film Consumed</div>
+          <div className="stat-l">Protective film used</div>
           <div className="stat-sub">{qty(Math.round(currentTotals.adhesiveKg))} KG Adhesive Film</div>
         </div>
       </div>
@@ -144,8 +144,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
         <div className="tbl-top">
           <div className="d-flex ai-c gap-8 f-wrap">
             <h2 className="tbl-ttl">
-              <i className="ph ph-calendar" />Day-wise Raw Material Consumption
-              <span className="badge b-none">{filteredDays.length} days</span>
+              {filteredDays.length} {filteredDays.length === 1 ? 'day' : 'days'}
             </h2>
           </div>
 

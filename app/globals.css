@@ -2709,7 +2709,7 @@ input.qc-ok {
 }
 
 /* Reports: the list of reports on the left, the chosen report on the right */
-.rpt-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
+.rpt-shell { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 24px; align-items: start; }
 .rpt-body { min-width: 0; }
 /* A plain index, like the contents page of a report book: no card, no pills */
 .rpt-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 18px; padding: 4px 16px 4px 0; border-right: 1px solid var(--border); }
@@ -2738,4 +2738,29 @@ input.qc-ok {
   .rpt-body tfoot tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .rpt-body tfoot td { display: block; border: 0; background: none; padding: 0; width: auto; min-width: max-content; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
   .rpt-body tfoot td:last-child { margin-left: auto; }
+}
+
+/* Report figures: one ruled strip of plain numbers with the label above, full width; labels wrap, never clip */
+.rpt-body .stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; padding: 0; margin-bottom: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.rpt-body .stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border: 0; border-radius: 0; background: none; text-align: left; box-shadow: -1px -1px 0 var(--border); transition: none; }
+.rpt-body .stat:hover, .rpt-body .stat:active { box-shadow: -1px -1px 0 var(--border); transform: none; }
+.rpt-body .stat-l { order: -1; white-space: normal; font-weight: 500; letter-spacing: 0; line-height: 1.3; }
+.rpt-body .stat-n { font-size: 1.25rem; margin: 0; font-variant-numeric: tabular-nums; }
+.rpt-body .stat-n:not(.cr) { color: var(--text); }
+.rpt-body .stat-sub { margin: 0; }
+/* Report tables: headers may wrap so every column fits beside the report list */
+.rpt-body .tbl th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.rpt-body .tbl :is(th, td) { padding-left: 10px; padding-right: 10px; }
+.rpt-body .tbl :is(th, td):first-child { padding-left: 16px; }
+.rpt-body .tbl :is(th, td):last-child { padding-right: 16px; }
+.rpt-body .c-bar { min-width: 96px; }
+.rpt-body .sales-tbl :is(th, td):first-child { min-width: 180px; }
+.rpt-body .sales-tbl :is(th, td):not(:first-child) { padding-left: 6px; padding-right: 6px; }
+.rpt-body .tbl-ttl { font-size: 0.875rem; }
+.rpt-body .tbl-ttl .hint { font-weight: 400; margin-left: 8px; }
+.rpt-body .empty { padding: 32px 20px; }
+.rpt-body .card + .card, .rpt-body .stats + .card { margin-top: 16px; }
+@media (max-width: 900px) {
+  .rpt-body .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rpt-body .stat { align-items: flex-start; text-align: left; flex: none; width: auto; }
 }
