@@ -3,6 +3,7 @@ import { db, orderCounts, requireRole } from '@/lib/server'
 import { DISPATCH, STATUS, can, day, money, totals } from '@/lib/tas'
 import { invTodo } from '@/lib/todo'
 import { CustName, LinkBusy } from './ui'
+import OrderActions from './orders/OrderActions'
 
 export const metadata = { title: 'Dashboard' }
 
@@ -36,10 +37,24 @@ export default async function Dashboard() {
       .select('id, quote_no, quote_date, customer_name, status, dispatch_status, doc_no, transport, vat_rate, batches:order_batches(id, do_no, do_date, pi_no, pi_date, tax_invoice_path), items:order_items(qty, m2, price, total)')
       .not('status', 'in', '("REJECTED","CANCELLED")')
       .order('id', { ascending: false })
-      .limit(10),
+      .limit(30),
   ])
 
-  const recent = (rawRecent || []).map((o) => ({ ...o, total: totals(o.items || [], o.transport, o.vat_rate).total }))
+  const all = (rawRecent || []).map((o) => {
+    const bs = o.batches || []
+    return {
+      ...o,
+      total: totals(o.items || [], o.transport, o.vat_rate).total,
+      needPi: o.status === 'APPROVED' && bs.some((b) => b.do_date && !b.pi_no),
+      needTax: o.status === 'APPROVED' && bs.some((b) => b.pi_no && !b.tax_invoice_path),
+    }
+  })
+  const recent = all.slice(0, 8)
+  // shortcut: the to-do list looks at the latest 30 orders only, query the waiting orders directly if older ones get missed
+  const todo = all.filter((o) => (o.status === 'PENDING' && can(me, 'approver')) || o.needPi || o.needTax).slice(0, 6)
+  // The home page shows order and stock events; settings, user and list changes stay in the full log.
+  const feed = (events || []).filter((ev) => !/^(Settings|User|Item list)/.test(ev.action)).slice(0, 6)
+  const facClear = !(inv.po || inv.grn || inv.toPlan || inv.qc)
   const toApprove = c.PENDING || 0
   const inProduction = c.AWAIT_DISPATCH || 0
   const readyToShip = c.AWAIT_DO || 0
@@ -90,14 +105,40 @@ export default async function Dashboard() {
         </div>
       </div>
 
-      <div className="dash-grid">
-        <div className="dash-main">
+      <section className="card" aria-labelledby="h-todo">
+        <div className="dash-card-head">
+          <h2 id="h-todo">Needs you{todo.length ? ` (${todo.length})` : ''}</h2>
+          <Link prefetch={false} href="/orders">All active orders ({c.ACTIVE || 0}) →</Link>
+        </div>
+        {todo.map((o) => (
+          <div key={o.id} className="dash-todo-row">
+            <div className="dash-todo-main">
+              <Link prefetch={false} href={`/orders?view=${o.id}`} className="qno">{o.quote_no}</Link>
+              <span className="fw6"><CustName name={o.customer_name} /></span>
+              <span className="muted text-xs nowrap">SAR {money(o.total)} · {day(o.quote_date)}</span>
+            </div>
+            <span className={`badge ${o.status === 'PENDING' ? 'b-PENDING' : 'b-warn'}`}>
+              {o.status === 'PENDING' ? STATUS.PENDING : o.needPi ? 'PI to make' : 'Tax invoice to upload'}
+            </span>
+            <div className="dash-todo-acts">
+              {o.status === 'PENDING' ? (
+                <OrderActions o={o} me={{ role: me.role }} back="/" sm />
+              ) : o.needPi ? (
+                <Link prefetch={false} href={`/orders?view=${o.id}&open_batch_pi=1`} className="btn btn-sm btn-success"><i className="ph ph-receipt" />Make PI</Link>
+              ) : (
+                <Link prefetch={false} href={`/orders?view=${o.id}`} className="btn btn-sm btn-warn"><i className="ph ph-upload-simple" />Upload invoice</Link>
+              )}
+            </div>
+          </div>
+        ))}
+        {!todo.length && <div className="dash-clear flat"><i className="ph ph-check-circle" />Nothing is waiting on you.</div>}
+      </section>
+
           <section className="dash-sec" aria-labelledby="h-pipe">
             <div className="dash-sec-head">
               <h2 id="h-pipe">Order pipeline</h2>
-              <Link prefetch={false} href="/orders">All active orders ({c.ACTIVE || 0}) →</Link>
             </div>
-            <div className="dash-stat-grid">
+            <div className="dash-stat-grid slim">
               <Tile
                 href="/orders?status=PENDING"
                 icon="ph-hourglass"
@@ -135,7 +176,10 @@ export default async function Dashboard() {
                 <h2 id="h-fac">Factory and stock</h2>
                 <Link prefetch={false} href="/inventory">Inventory →</Link>
               </div>
-              <div className="dash-stat-grid">
+              {facClear ? (
+                <div className="dash-clear"><i className="ph ph-check-circle" />All clear: nothing to buy, receive, plan or check.</div>
+              ) : (
+              <div className="dash-stat-grid slim">
                 <Tile
                   href="/inventory/po"
                   icon="ph-shopping-cart"
@@ -165,8 +209,12 @@ export default async function Dashboard() {
                   sub={inv.qc === 1 ? '1 row waiting' : `${inv.qc} rows waiting`}
                 />
               </div>
+              )}
             </section>
           )}
+
+      <div className="dash-grid">
+        <div className="dash-main">
 
           <section className="card" aria-labelledby="h-recent">
             <div className="dash-card-head">
@@ -187,9 +235,7 @@ export default async function Dashboard() {
                 </thead>
                 <tbody>
                   {recent.map((o) => {
-                    const bs = o.batches || []
-                    const needPi = o.status === 'APPROVED' && bs.some((b) => b.do_date && !b.pi_no)
-                    const needTax = o.status === 'APPROVED' && bs.some((b) => b.pi_no && !b.tax_invoice_path)
+                    const { needPi, needTax } = o
                     return (
                       <tr key={o.id}>
                         <td className="nowrap">
@@ -238,9 +284,9 @@ export default async function Dashboard() {
               {boss && <Link prefetch={false} href="/admin/activity">Full log →</Link>}
             </div>
             <div className="dash-activity-list">
-              {events?.map((ev, i) => {
+              {feed.map((ev, i) => {
                 // Consecutive events on the same order share one header.
-                const same = i > 0 && events[i - 1].order_id === ev.order_id
+                const same = i > 0 && feed[i - 1].order_id === ev.order_id
                 return (
                   <div key={ev.id} className="dash-activity-item">
                     {!same && (
@@ -259,7 +305,7 @@ export default async function Dashboard() {
                   </div>
                 )
               })}
-              {!events?.length && <div className="c muted dash-activity-item">No activity yet.</div>}
+              {!feed.length && <div className="c muted dash-activity-item">No activity yet.</div>}
             </div>
           </section>
         </div>

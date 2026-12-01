@@ -786,7 +786,21 @@ button.tab { background: transparent; font: inherit; font-weight: 500; cursor: p
 .dash-stat-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 
 /* Dashboard 2-column Command Center */
-.dash-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr); gap: 16px; align-items: stretch; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+/* Work-first home: the waiting rows on top, slim stage tiles, one line when the factory has nothing waiting */
+.dash-todo-row { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+.dash-todo-row:last-child { border-bottom: 0; }
+.dash-todo-main { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; flex: 1 1 260px; min-width: 0; }
+.dash-todo-acts { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.dash-clear { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); font-size: 0.8125rem; color: var(--sub); }
+.dash-clear.flat { border: 0; background: none; padding: 12px 18px; }
+.dash-clear i { font-size: 1.125rem; color: var(--green, var(--sub)); }
+.dash-stat-grid.slim .dash-stat { flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; }
+.dash-stat-grid.slim .dash-stat-top { margin: 0; }
+.dash-stat-grid.slim .stat-caret { display: none; }
+.dash-stat-grid.slim .dash-stat-num { margin: 0; order: -1; font-size: 1.125rem; }
+.dash-stat-grid.slim .dash-stat-sub { margin: 0 0 0 auto; padding-left: 6px; min-width: 0; }
+@media (max-width: 640px) { .dash-stat-grid.slim :is(.dash-stat-sub, .dash-stat-top) { display: none; } }
 @media (max-width: 1080px) { .dash-grid { grid-template-columns: 1fr; } }
 .dash-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .dash-side { display: flex; flex-direction: column; min-width: 0; }
