@@ -309,7 +309,7 @@ export default function GRNDialog({ grn, s, me, closeHref, checks = null, batche
             <i className="ph ph-file-text" />Preview Goods Receipt Note (Print Document)
             <i className="ph ph-caret-down disc-caret" />
           </summary>
-          <div className="mt-14">
+          <div className="doc-scroll mt-14">
             {slip}
             {reports}
           </div>

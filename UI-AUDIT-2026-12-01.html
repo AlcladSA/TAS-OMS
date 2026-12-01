@@ -1,0 +1,294 @@
+<title>TAS OS UI Audit, 1 Dec</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, a score strip, then findings grouped by severity with a source tag on each */
+:root {
+  --bg: #f4f4f6; --card: #ffffff; --fg: #1c1c1e; --muted: #5b5b63; --line: #e2e2e8;
+  --accent: #c42424; --accent-bg: #fdecec;
+  --p1: #b4231f; --p1-bg: #fde8e7; --p2: #8a5a00; --p2-bg: #fff3d6; --p3: #3d5a80; --p3-bg: #e7eef8;
+  --ok: #1d7a43; --ok-bg: #e3f5ea; --part: #8a5a00; --part-bg: #fff3d6;
+  --imp: #6b3fa0; --imp-bg: #efe8f8; --pm: #0f6e7a; --pm-bg: #e2f3f5;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e0e10; --card: #1a1a1d; --fg: #f2f2f4; --muted: #a3a3ad; --line: #2c2c31;
+  --accent: #ff5a52; --accent-bg: #3a1716;
+  --p1: #ff8a84; --p1-bg: #3a1716; --p2: #f2c46b; --p2-bg: #352a10; --p3: #9dbbe6; --p3-bg: #1b2636;
+  --ok: #6fd69a; --ok-bg: #12301f; --part: #f2c46b; --part-bg: #352a10;
+  --imp: #c7a6f0; --imp-bg: #2a2038; --pm: #79d3de; --pm-bg: #13303a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e0e10; --card: #1a1a1d; --fg: #f2f2f4; --muted: #a3a3ad; --line: #2c2c31;
+  --accent: #ff5a52; --accent-bg: #3a1716;
+  --p1: #ff8a84; --p1-bg: #3a1716; --p2: #f2c46b; --p2-bg: #352a10; --p3: #9dbbe6; --p3-bg: #1b2636;
+  --ok: #6fd69a; --ok-bg: #12301f; --part: #f2c46b; --part-bg: #352a10;
+  --imp: #c7a6f0; --imp-bg: #2a2038; --pm: #79d3de; --pm-bg: #13303a; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--sans);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+main { max-width: 920px; margin: 0 auto; display: grid; gap: 28px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.25; margin: 0; }
+h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.2rem; font-weight: 650; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+.scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.big { font: 700 2.6rem/1 var(--sans); font-variant-numeric: tabular-nums; }
+.big small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+.band { font-weight: 600; }
+.counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font: 600 0.75rem var(--mono); white-space: nowrap; }
+.p1 { color: var(--p1); background: var(--p1-bg); } .p2 { color: var(--p2); background: var(--p2-bg); } .p3 { color: var(--p3); background: var(--p3-bg); }
+.ok { color: var(--ok); background: var(--ok-bg); } .part { color: var(--part); background: var(--part-bg); }
+.imp { color: var(--imp); background: var(--imp-bg); } .pm { color: var(--pm); background: var(--pm-bg); }
+.tw { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+td.n { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.meter { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 6px; }
+.meter i { width: 10px; height: 10px; border-radius: 2px; background: var(--line); }
+.meter i.on { background: var(--fg); }
+.find { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--line); }
+.find:first-of-type { border-top: 0; padding-top: 0; }
+.find .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.find .head h3 { flex: 1 1 260px; }
+.find p { color: var(--fg); }
+.find .fix { color: var(--muted); }
+.find .fix b { color: var(--fg); font-weight: 600; }
+code { font: 0.82rem var(--mono); background: var(--bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.method { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.method div { display: grid; gap: 2px; }
+.method b { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.method span { color: var(--muted); font-size: 0.85rem; }
+ol.steps { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<main>
+  <header style="display:grid;gap:10px">
+    <span class="eyebrow">TAS OS · localhost dev build · 1 Dec 2026</span>
+    <h1>UI audit: Impeccable + UI/UX Pro Max</h1>
+    <p class="lede">Two audits combined into one list. Impeccable scores the technical quality in 5 areas. UI/UX Pro Max checks 10 rule categories with about 98 rules. Duplicates are merged, and each finding is tagged with the audit that raised it. Nothing in the app was changed.</p>
+  </header>
+
+  <section class="scores" aria-label="Scores">
+    <div class="card">
+      <span class="eyebrow" style="color:var(--imp)">Impeccable score</span>
+      <div class="big">18<small> / 20 · was 14</small></div>
+      <span class="band">Excellent: minor polish left</span>
+    </div>
+    <div class="card">
+      <span class="eyebrow" style="color:var(--pm)">UI/UX Pro Max checklist</span>
+      <div class="big">10<small> of 10 pass · was 6</small></div>
+      <span class="band">10 categories, ranked by priority</span>
+    </div>
+    <div class="card">
+      <span class="eyebrow">Findings</span>
+      <div class="big">21<small> of 23 fixed</small></div>
+      <div class="counts"><span class="pill ok">3 of 3 P1</span><span class="pill ok">11 of 11 P2</span><span class="pill ok">7 of 9 P3</span><span class="pill p3">2 P3 kept</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <span class="eyebrow">Re-audit after the fixes · same day</span>
+    <h2>What changed, and what's left</h2>
+    <p>The fixes are in the working tree, not committed. I checked each one in the code, then repeated the browser run on 22 pages: desktop in light and dark, and 375 px with touch emulated. No page scrolls sideways, no on-screen text is below 12 px, and contrast passes everywhere.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Area</th><th>Before</th><th>After</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Accessibility</td><td class="n">3</td><td class="n">4</td><td>Settings now opens the tab with the invalid field and focuses it (tested live). Labels are linked. The tab buttons use <code>aria-pressed</code>. The heading order is h1, h2, h3.</td></tr>
+        <tr><td>Performance</td><td class="n">3</td><td class="n">4</td><td><code>loadMasterRows</code> is gone. Rows load from an admin-only GET route with a fixed sort list.</td></tr>
+        <tr><td>Responsive</td><td class="n">3</td><td class="n">4</td><td>QC buttons, QC fields and the row arrow are 44 px on touch. The short stand-alone links found in the re-audit now have a 44 px tap area. Dragging on a real phone is still untested.</td></tr>
+        <tr><td>Theming</td><td class="n">3</td><td class="n">3</td><td><code>b-danger</code> is fixed, the order buttons use tokens and the row tints work in dark mode. There are still 129 <code>!important</code> rules (was 198) and 67 colours typed in directly, most of them in the printed forms.</td></tr>
+        <tr><td>Implementation integrity</td><td class="n">2</td><td class="n">3</td><td>All 11 class names that did nothing are mapped or defined. <code>alert()</code> is gone. The missing icon found in the re-audit is replaced.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Found in the re-audit and fixed (2 P3)</h3>
+    <ul class="list">
+      <li><span class="pill ok">Fixed</span> On a phone, a few stand-alone links were under 44 px tall: "All active orders →", "Full log →", the report links, the dashboard "View" button and the quote number links. They now have a 44 px tap area that doesn't move the layout. Taps 16 px above and below the text land on the link, except directly below "All active orders →", where the next tile starts.</li>
+      <li><span class="pill ok">Fixed</span> The "Fill all pending" button in the New GRN popup used the icon <code>ph-check-double</code>, which isn't in the app's icon font, so no icon showed. It now uses <code>ph-list-checks</code>. The popup itself was not opened to look at it.</li>
+    </ul>
+    <h3>Still open: 2 items kept as planned (P3)</h3>
+    <ul class="list">
+      <li><span class="pill p3">P3 · kept</span> Secondary buttons are 28 px on desktop. Left as planned.</li>
+      <li><span class="pill p3">P3 · kept</span> Stock and PO rows expand from the arrow only for keyboard users. Left as planned.</li>
+    </ul>
+    <h3>Not checked with real data</h3>
+    <p>The queues are empty since the data reset, so these fixes were confirmed in the code only: the FM-09 delete confirmation, the GRN QC touch sizes, the red over-5% badges and the over-budget row tints. The New customer popup was tested up to the "Discard what you typed?" question; no customer was saved.</p>
+    <h3>Reported by the fix session</h3>
+    <ul class="list">
+      <li>It measured the active tab's count badge at 4.0:1 in dark mode and later changed one dark-only rule; it now reports 5.15:1. I had measured the badges on the Orders page at 6.3:1 before that change and did not re-measure after it.</li>
+      <li>It says <code>npm run build</code> stops once on a security advisory notice for Next.js 16.4.2 and passes on a re-run. I did not verify this. It's outside a UI audit, but worth a look before the next deploy.</li>
+      <li>It deleted <code>inventory/bom/NewRecipeDialog.js</code>. I confirmed nothing imports it.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>How the first audit was checked</h2>
+    <div class="method">
+      <div><b>20</b><span>pages loaded in the running dev app at 1440 px and 375 px</span></div>
+      <div><b>2</b><span>themes measured for WCAG AA contrast, light and dark</span></div>
+      <div><b>9</b><span>commits since 1 Nov read line by line (QC, GRN, BOM, settings)</span></div>
+      <div><b>0</b><span>findings from the Impeccable detector; every finding below was confirmed by hand</span></div>
+    </div>
+    <p class="lede">Not covered: drag gestures on a real phone, and the dispatch and QC queues, which are empty since the data reset on 1 Dec. The orange "1 Insight" bubble is Next.js's development overlay and won't appear on the live site.</p>
+  </section>
+
+  <section class="card">
+    <h2>Impeccable: 5 areas, before the fixes</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Area</th><th>Score</th><th>Biggest issue</th></tr></thead>
+      <tbody>
+        <tr><td>Accessibility</td><td class="n"><span class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>3</td><td>Settings Save fails silently when a field on another tab is invalid</td></tr>
+        <tr><td>Performance</td><td class="n"><span class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>3</td><td>Item list rows load through a Server Action</td></tr>
+        <tr><td>Responsive</td><td class="n"><span class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>3</td><td>QC OK / Not OK buttons are 28 px tall on touch screens</td></tr>
+        <tr><td>Theming</td><td class="n"><span class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>3</td><td><code>b-danger</code> doesn't exist, so the warning badges have no colour</td></tr>
+        <tr><td>Implementation integrity</td><td class="n"><span class="meter"><i class="on"></i><i class="on"></i><i></i><i></i></span>2</td><td>About 15 class names in pages are never defined (about 50 uses)</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>UI/UX Pro Max: 10 categories, before the fixes</h2>
+    <p class="lede">After the fixes, all four partial categories pass: accessibility, touch, typography and colour, and forms and feedback.</p>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>Category</th><th>Result</th><th>What decided it</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Accessibility</td><td><span class="pill part">Partial</span></td><td>Contrast passes in both themes, there's a skip link, and the focus ring is global. Some form labels aren't linked to their fields, and the settings tabs are only half set up for screen readers.</td></tr>
+        <tr><td>2</td><td>Touch &amp; interaction</td><td><span class="pill part">Partial</span></td><td>Touch screens get 44 px controls everywhere except the QC buttons (28 px) and the row expand arrow (24 px). One delete happens on a single tap.</td></tr>
+        <tr><td>3</td><td>Performance</td><td><span class="pill ok">Pass</span></td><td>The PDF library loads only when needed, and there are no fetch waterfalls. One Server Action loader is left (P2).</td></tr>
+        <tr><td>4</td><td>Style selection</td><td><span class="pill ok">Pass</span></td><td>One icon set (Phosphor), no emoji, and one red primary action per screen.</td></tr>
+        <tr><td>5</td><td>Layout &amp; responsive</td><td><span class="pill ok">Pass</span></td><td>No page scrolls sideways at 375 px, zoom isn't blocked, the app shell uses <code>100dvh</code>, and the bottom bar has 5 items plus More.</td></tr>
+        <tr><td>6</td><td>Typography &amp; colour</td><td><span class="pill part">Partial</span></td><td>Numbers line up in columns (tabular figures). But 11 px secondary text is common, and Arabic names are set smaller than the Latin ones.</td></tr>
+        <tr><td>7</td><td>Animation</td><td><span class="pill ok">Pass</span></td><td>Transitions run 150–250 ms, and reduced-motion settings are respected.</td></tr>
+        <tr><td>8</td><td>Forms &amp; feedback</td><td><span class="pill part">Partial</span></td><td>Shared submit buttons show a pending state, and toasts are announced to screen readers. But four forms break the rules: settings doesn't show the bad field, a delete has no confirm, a popup closes without asking and loses typed data, and <code>alert()</code> shows a developer message.</td></tr>
+        <tr><td>9</td><td>Navigation</td><td><span class="pill ok">Pass</span></td><td>Orders open from links (<code>?view=ID</code>), the current page is highlighted, and logout is kept apart from the other menu items.</td></tr>
+        <tr><td>10</td><td>Charts &amp; data</td><td><span class="pill ok">Pass</span></td><td>Each chart SVG is labelled with a summary, and every bar has a title with its exact value.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>P1: all 3 fixed <span class="pill ok">Fixed</span></h2>
+    <div class="find">
+      <div class="head"><span class="pill p1">P1</span><h3>Settings Save can fail silently</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: focus-management</span></div>
+      <p>All 7 settings tabs share one form, and the tabs you can't see use <code>display:none</code>. If a required field on a hidden tab is empty, the browser can't focus it, so Save does nothing and shows no message. Examples are VAT %, quote digits, or a bank name when the account number is filled in.</p>
+      <p class="fix"><b>Fix:</b> on the form's <code>invalid</code> event, switch to the tab that holds the bad field and focus it. Files: <code>admin/settings/SettingsTabs.js:30</code>, <code>BankAccounts.js:29</code>, <code>settings/page.js:134</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p1">P1</span><h3>The "over 5% variance" warnings have no colour</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: color-semantic</span></div>
+      <p>Six badges use the class <code>b-danger</code>, which isn't defined anywhere. The warnings on production reports, daily consumption, the DPR dialog and the BOM total look like plain grey text.</p>
+      <p class="fix"><b>Fix:</b> rename them to <code>b-bad</code>. Files: <code>production/reports/page.js:273,469</code>, <code>DailyConsumptionTable.js:392,503</code>, <code>DprDialog.js:203</code>, <code>BomDialog.js:258</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p1">P1</span><h3>One tap deletes an inspection reading</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: confirmation-dialogs</span></div>
+      <p>The bin icon in the FM-09 inspection table deletes straight away. Every other delete in the app asks first.</p>
+      <p class="fix"><b>Fix:</b> wrap it in the existing <code>ConfirmButton</code>. File: <code>production/dpr/Fm09.js:63</code>.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>P2: all 11 fixed <span class="pill ok">Fixed</span></h2>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>About 15 class names are never defined</h3><span class="pill imp">Impeccable</span></div>
+      <p>Pages use <code>btn-secondary</code>, <code>text-center</code>, <code>btn-subtle</code>, <code>btn-icon</code>, <code>tbl-sm</code>, <code>mb-1</code>, <code>flex-wrap</code>, <code>stat-sub</code> and others, about 50 uses in all. The app has no Tailwind, so they do nothing. For example, empty-table messages aren't centred and the template button has no style.</p>
+      <p class="fix"><b>Fix:</b> map each one to an existing class (<code>.tc</code>, <code>.btn-ghost</code> …) or define it in globals.css.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>Form labels not linked to their fields</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: form-labels</span></div>
+      <p>The BOM calculator has 9 such fields, the new recipe dialog 6 and the BOM dialog 3. Each label sits next to its input with no <code>htmlFor</code>. The material picker in PO line rows has no label at all. Screen readers can't name these fields, and clicking a label doesn't focus its field.</p>
+      <p class="fix"><b>Fix:</b> link labels with <code>useId()</code> and <code>htmlFor</code>. Give the row pickers an <code>aria-label</code> such as "Material, line 1".</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>The "New customer" popup loses typed data</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: sheet-dismiss-confirm</span></div>
+      <p>The quote form's own <code>&lt;dialog&gt;</code> closes on a click outside it without asking, and everything typed is lost. The shared <code>Modal</code> already asks before closing a changed form.</p>
+      <p class="fix"><b>Fix:</b> switch it to the shared <code>Modal</code>. File: <code>orders/new/QuoteForm.js:368</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>Two controls are too small on touch screens</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: touch-target-size</span></div>
+      <p>On a phone, the GRN QC OK / Not OK buttons are 28 px tall and the QC inputs 32 px, because a more specific rule overrides the 44 px touch rule. The row expand arrow (<code>.btn-caret</code>) measured 24 × 24 px at 375 px with touch emulated.</p>
+      <p class="fix"><b>Fix:</b> add <code>.qc-tbl .qc-pf .btn</code>, <code>.qc-tbl input</code> and <code>.btn-caret</code> to the <code>@media (pointer: coarse)</code> block at <code>globals.css:1326</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>Secondary text is below 12 px</h3><span class="pill pm">Pro Max: readable-font-size</span></div>
+      <p>Measured at 375 px: the dashboard tile counts ("0 orders", "1 quote"), the column labels on the phone order cards ("Pipeline", "Status"), and the report subtitles are 11 px. Tab counts are 11.2 px. Arabic customer names render at about 12 px, smaller than the Latin name above them, even though Arabic script needs more size to stay readable.</p>
+      <p class="fix"><b>Fix:</b> raise the secondary-text size to 12 px (0.75rem). Give <code>.cn-ar</code> a size equal to or larger than the Latin name.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>Settings tabs are only half set up for screen readers</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: keyboard-nav</span></div>
+      <p>The buttons have <code>role="tab"</code>, but nothing wraps them in a <code>tablist</code>. There's no <code>aria-controls</code> link to the panels, and the arrow keys don't move between tabs.</p>
+      <p class="fix"><b>Fix:</b> either complete the tab pattern, or drop the roles and use plain buttons with <code>aria-pressed</code>. File: <code>admin/settings/SettingsTabs.js:9</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3><code>alert()</code> shows a developer message</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: error-clarity</span></div>
+      <p>After saving a recipe, users see "Run supabase/migrate-018.sql in Supabase…". The Drive sync error also uses a browser alert instead of the app's banner.</p>
+      <p class="fix"><b>Fix:</b> use the app's toast or banner with plain words. Files: <code>inventory/bom/NewRecipeDialog.js:44</code>, <code>DriveSyncButton.js:24</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>Item list rows load through a Server Action</h3><span class="pill imp">Impeccable</span></div>
+      <p><code>loadMasterRows</code> loads paged rows for the client through a Server Action. This breaks the project rule from 30 Oct: router updates queue behind running actions, which made dialogs slow before.</p>
+      <p class="fix"><b>Fix:</b> move it to a GET route, like <code>orders/[id]/detail</code>. File: <code>admin/actions.js:372</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>About 120 colours typed in directly</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: color-semantic</span></div>
+      <p>About 70 of these are in the order action buttons and print buttons (<code>globals.css:985–1170</code>), written as fixed hex values with <code>!important</code>. There are 198 <code>!important</code> rules in the file. These colours won't follow future theme changes.</p>
+      <p class="fix"><b>Fix:</b> move them to <code>--btn-*</code> tokens. Leave the <code>.qcs-*</code> paper-form colours as they are; they're intentional.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>Settings: a heading level is skipped</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: heading-hierarchy</span></div>
+      <p>Settings goes from an h2 straight to an h4, so screen-reader heading navigation skips a level.</p>
+      <p class="fix"><b>Fix:</b> change it to h3. Files: <code>admin/settings/page.js:191,247</code>.</p>
+    </div>
+    <div class="find">
+      <div class="head"><span class="pill p2">P2</span><h3>Light-red row tints disappear in dark mode</h3><span class="pill imp">Impeccable</span><span class="pill pm">Pro Max: color-dark-mode</span></div>
+      <p>Rows that are over budget are tinted with <code>rgba(239,68,68,0.05)</code>, which can't be seen on the dark background. That leaves the badge as the only signal.</p>
+      <p class="fix"><b>Fix:</b> use <code>var(--bad-bg)</code>. Files: <code>DprDialog.js:180</code>, <code>production/reports/page.js:430</code>.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>P3: 5 of 7 fixed <span class="pill ok">Fixed</span></h2>
+    <p class="lede">The first five are fixed. The last two were left as planned.</p>
+    <ul class="list">
+      <li><span class="pill p3">P3</span> The GRN preview document (190 mm wide) isn't inside <code>.doc-scroll</code>, so on a phone the whole popup scrolls sideways (<code>GRNDialog.js:312</code>). <span class="pill imp">Impeccable</span></li>
+      <li><span class="pill p3">P3</span> Two heights still use <code>calc(100vh - …)</code>: the quick menu list and the dashboard activity list. Phone browser bars can cut off their last rows; use <code>dvh</code> (<code>globals.css:727, 800</code>). <span class="pill pm">Pro Max: viewport-units</span></li>
+      <li><span class="pill p3">P3</span> The bank placeholders look like a real account number and IBAN, so the fields look already filled in (<code>BankAccounts.js:6</code>). <span class="pill imp">Impeccable</span></li>
+      <li><span class="pill p3">P3</span> The plant page rebuilds <code>.empty</code> with 5 inline styles, and settings has 19 inline style objects that copy <code>.tbl-top</code>. <span class="pill imp">Impeccable</span></li>
+      <li><span class="pill p3">P3</span> <code>SettingsTabs</code> receives a <code>title</code> for each tab but never shows it. <span class="pill imp">Impeccable</span></li>
+      <li><span class="pill p3">P3</span> Secondary buttons are 28 px tall on desktop, which is fine for a mouse; touch screens already get 44 px. Worth keeping in mind for factory PCs with touch screens that don't report a coarse pointer. <span class="pill pm">Pro Max: touch-target-size</span></li>
+      <li><span class="pill p3">P3</span> Clickable stock and PO table rows depend on a separate caret button for keyboard users. It works, but the expand target is easy to miss. <span class="pill pm">Pro Max: no-precision-required</span></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>What's working, so keep it</h2>
+    <ul class="list">
+      <li>WCAG AA contrast passes on all 20 pages, in light and dark mode.</li>
+      <li>One shared native <code>&lt;dialog&gt;</code> popup, with a guard against losing changes, focus handling and an animated close.</li>
+      <li>Every colour is a token, dark mode is complete, and the theme is set before the first paint so there's no flash.</li>
+      <li>Touch sizing, reduced motion, the focus ring and the skip link are each handled in one place.</li>
+      <li>QC results show text as well as colour. The OK / Not OK toggles use <code>aria-pressed</code> inside a labelled group.</li>
+      <li>Toasts are announced politely to screen readers and close after 4 s. Login supports autofill and has a show-password toggle.</li>
+      <li>Charts are labelled for screen readers, and numbers line up in tables.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Fix order (done, not committed)</h2>
+    <ol class="steps">
+      <li><b>P1, harden:</b> the settings save, the <code>b-danger</code> badges, and confirming the inspection delete. These three are small edits.</li>
+      <li><b>P2, harden:</b> the New customer popup, replacing <code>alert()</code>, linking the form labels, and the settings tabs.</li>
+      <li><b>P2, adapt:</b> the QC and caret touch sizes, 12 px secondary text and the Arabic name size.</li>
+      <li><b>P2, polish:</b> defining or mapping the missing class names, the typed-in colours, the dark-mode tints and the heading level.</li>
+      <li><b>P2, optimize:</b> moving <code>loadMasterRows</code> to a GET route.</li>
+      <li><b>P3:</b> anything left from the polish list.</li>
+    </ol>
+  </section>
+</main>

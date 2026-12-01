@@ -113,6 +113,11 @@ function useSheetDrag(ref, onClose) {
 
 // close(): Cancel / after saving. request(): Esc, backdrop, ✕ and drag, which ask first when something was typed.
 const CloseCtx = createContext({ close: () => {}, request: () => {} })
+// For a Modal body that saves without a form submit (New customer on the quote form) and closes itself.
+export const useModalClose = () => useContext(CloseCtx).close
+
+// Toast from client code that has no redirect to carry ?ok= / ?error= (the Shell shows it).
+export const toast = (msg, kind = 'success') => window.dispatchEvent(new CustomEvent('tas:toast', { detail: { msg, kind } }))
 
 // FMS-style dialog on a native <dialog>: header / body / foot, closes on Esc, backdrop click or Cancel.
 // Children are the form: <form action={...}><div className="modal-body">…</div><ModalFoot …/></form>
@@ -837,6 +842,7 @@ export function Combobox({
   disabled = false,
   className = '',
   wide = false,
+  'aria-label': ariaLabel, // for fields with no visible <label> (table rows)
   allowOther, // let the user type a value that isn't listed ("Other"); default: on for plain text lists, off for ID lists
 }) {
   const isControlled = value !== undefined
@@ -988,6 +994,7 @@ export function Combobox({
             id={id}
             type="text"
             role="combobox"
+            aria-label={ariaLabel}
             aria-expanded="true"
             aria-controls={listId}
             aria-autocomplete="list"
@@ -1009,6 +1016,7 @@ export function Combobox({
             id={id}
             type="button"
             role="combobox"
+            aria-label={ariaLabel}
             aria-haspopup="listbox"
             aria-expanded="false"
             aria-controls={listId}

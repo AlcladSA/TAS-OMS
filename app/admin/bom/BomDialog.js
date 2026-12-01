@@ -164,8 +164,8 @@ export default function BomDialog({ setting, materials = [], closeHref = '/admin
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 16 }}>
           <div className="fg">
-            <label>Core Type Code</label>
-            <input value={setting.core_type} disabled className="fw6" style={{ background: 'var(--fill-2)' }} />
+            <label htmlFor="core_type_code">Core Type Code</label>
+            <input id="core_type_code" value={setting.core_type} disabled className="fw6" style={{ background: 'var(--fill-2)' }} />
           </div>
 
           <div className="fg">
@@ -255,7 +255,7 @@ export default function BomDialog({ setting, materials = [], closeHref = '/admin
               <span>Enable Multi-Component Core Blend ({setting.core_type})</span>
             </label>
             {blendEnabled && (
-              <span className={`badge ${Math.abs(totalPct - 100) < 0.5 ? 'b-ok' : 'b-danger'}`} style={{ fontWeight: 600 }}>
+              <span className={`badge ${Math.abs(totalPct - 100) < 0.5 ? 'b-ok' : 'b-bad'}`} style={{ fontWeight: 600 }}>
                 Total: {totalPct}% {Math.abs(totalPct - 100) < 0.5 ? '✓ 100%' : '⚠ Must be 100%'}
               </span>
             )}
@@ -290,6 +290,7 @@ export default function BomDialog({ setting, materials = [], closeHref = '/admin
                       <tr key={idx}>
                         <td>
                           <select
+                            aria-label={`Raw material, component ${idx + 1}`}
                             className="tsearch"
                             value={comp.material_id ? String(comp.material_id) : ''}
                             onChange={(e) => handleComponentChange(idx, 'material_id', e.target.value)}
@@ -311,6 +312,7 @@ export default function BomDialog({ setting, materials = [], closeHref = '/admin
                               min="1"
                               max="100"
                               step="1"
+                              aria-label={`Ratio %, component ${idx + 1}`}
                               value={comp.ratio_pct}
                               onChange={(e) => handleComponentChange(idx, 'ratio_pct', Number(e.target.value))}
                               style={{ width: 70, textAlign: 'right', fontWeight: 600, padding: '4px 6px' }}

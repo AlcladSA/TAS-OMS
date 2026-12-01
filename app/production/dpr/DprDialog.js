@@ -177,7 +177,7 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref, insp 
                       const isOver = Math.abs(Number(c.diff_pct || 0)) > 5.0
                       const diffSign = Number(c.diff_qty) > 0 ? '+' : ''
                       return (
-                        <tr key={c.id} style={isOver ? { background: 'rgba(239, 68, 68, 0.05)' } : undefined}>
+                        <tr key={c.id} style={isOver ? { background: 'color-mix(in srgb, var(--bad-bg) 50%, transparent)' } : undefined}>
                           <td data-label="Material">
                             <span className="mat-name">{c.m?.name || c.material_id}</span>
                             {c.m?.code && <span className="mat-sub">{c.m.code}</span>}
@@ -187,7 +187,7 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref, insp 
                               return bs.length > 0 && <span className="mat-sub">Batch: {bs.map((u) => `${u.batch_no === 'OPENING' ? 'Opening' : u.batch_no} ${qty(-u.qty)}`).join(' · ')}</span>
                             })()}
                             {c.sm?.code && c.sm.code !== c.m?.code && (
-                              <span className="muted text-xs block">Suggested: {c.sm.code}</span>
+                              <span className="muted text-xs d-block">Suggested: {c.sm.code}</span>
                             )}
                           </td>
                           <td data-label="Layer">
@@ -200,7 +200,7 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref, insp 
                             {qty(c.actual_qty)} <span className="muted text-xs">{c.uom}</span>
                           </td>
                           <td className="num" data-label="Difference">
-                            <span className={`badge ${isOver ? 'b-danger' : Math.abs(Number(c.diff_pct || 0)) > 0.05 ? 'b-warn' : 'b-none'}`} style={{ fontWeight: 600 }}>
+                            <span className={`badge ${isOver ? 'b-bad' : Math.abs(Number(c.diff_pct || 0)) > 0.05 ? 'b-warn' : 'b-none'}`} style={{ fontWeight: 600 }}>
                               {diffSign}{Number(c.diff_pct || 0).toFixed(1)}%
                             </span>
                             <div className="muted text-xs mt-2">

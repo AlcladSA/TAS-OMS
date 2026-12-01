@@ -55,7 +55,7 @@ export default function IssuesTable({ rows = [], q = '' }) {
                   <Link
                     prefetch={false}
                     href={viewHref(t.id)}
-                    className="btn btn-ghost btn-xs btn-icon"
+                    className="btn btn-ghost btn-xs btn-ic"
                     title="View / Print Slip"
                     aria-label={`View ${t.doc_no} slip`}
                   >

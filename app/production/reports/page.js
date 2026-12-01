@@ -270,7 +270,7 @@ export default async function Reports({ searchParams }) {
               <LinkBusy />
               <i className="ph ph-scales" />
               <span>Consumption Variance (BOM vs Actual)</span>
-              {overThresholdCount > 0 && <span className="badge b-danger">{overThresholdCount} &gt;5%</span>}
+              {overThresholdCount > 0 && <span className="badge b-bad">{overThresholdCount} &gt;5%</span>}
             </IntentLink>
 
             <IntentLink href={baseHref({ tab: 'scrap' })} className={`tab${subview === 'scrap' ? ' on' : ''}`}>
@@ -427,7 +427,7 @@ export default async function Reports({ searchParams }) {
                       const sarVal = Math.round(Number(v.diff_qty || 0) * cost * 100) / 100
 
                       return (
-                        <tr key={v.id} style={isOver ? { background: 'rgba(239, 68, 68, 0.05)' } : undefined}>
+                        <tr key={v.id} style={isOver ? { background: 'color-mix(in srgb, var(--bad-bg) 50%, transparent)' } : undefined}>
                           <td className="nowrap">
                             <span className="fw6">{day(v.p?.prod_date)}</span>{' '}
                             <span className="muted text-xs">({SHIFTS[v.p?.shift] || v.p?.shift})</span>
@@ -466,7 +466,7 @@ export default async function Reports({ searchParams }) {
                             <span
                               className={`badge ${
                                 isOver
-                                  ? 'b-danger'
+                                  ? 'b-bad'
                                   : Math.abs(Number(v.diff_pct || 0)) > 0.05
                                   ? 'b-warn'
                                   : 'b-none'

@@ -1,6 +1,6 @@
 import { SHIFTS } from '@/lib/production'
 import { dmy, qty, storeLabel } from '@/lib/tas'
-import { DocView, Modal } from '../../ui'
+import { ConfirmButton, DocView, Modal } from '../../ui'
 import { FM09_COLS, FM09_FINAL, FM09_ROWS, QC_ADDRESS, QC_COMPANY } from '@/lib/qcFormats'
 import { isBad, shown, specText } from '../../inventory/grn/qc'
 import { deleteInspection, saveInspection } from '../actions'
@@ -62,7 +62,7 @@ export function Fm09Card({ dpr, used, insp }) {
                       {r.reading_time}{r.f?.code && <span className="muted"> · {r.f.code}</span>}
                       <form action={deleteInspection}>
                         <input type="hidden" name="id" value={r.id} />
-                        <button type="submit" className="btn-link danger" aria-label={`Remove the ${r.reading_time} reading`}><i className="ph ph-trash" /></button>
+                        <ConfirmButton type="submit" className="btn-link danger" message={`Remove the ${r.reading_time} reading?`} aria-label={`Remove the ${r.reading_time} reading`}><i className="ph ph-trash" /></ConfirmButton>
                       </form>
                     </span>
                   </th>

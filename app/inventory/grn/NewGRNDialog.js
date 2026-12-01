@@ -245,7 +245,7 @@ export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, clos
             </div>
             {items.some((i) => i.pending_qty > 0) && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={fillAllPending}>
-                <i className="ph ph-check-double" />Fill all pending
+                <i className="ph ph-list-checks" />Fill all pending
               </button>
             )}
           </div>

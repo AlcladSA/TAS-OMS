@@ -5,7 +5,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { colLabel as label, money } from '@/lib/tas'
-import { deleteMaster, loadMasterRows, saveMaster } from '../actions'
+import { deleteMaster, saveMaster } from '../actions'
 import { Combobox, LinkBusy, Modal, ModalFoot } from '../../ui'
 
 const WIDE = ['address', 'description']
@@ -105,14 +105,9 @@ export function MasterTable({
     loadingRef.current = true
     setLoading(true)
     try {
-      const res = await loadMasterRows({
-        table,
-        offset: rows.length,
-        limit: 50,
-        term,
-        sort,
-        kind
-      })
+      const qs = new URLSearchParams({ offset: rows.length, limit: 50, term, sort, ...(kind && { kind }) })
+      const r = await fetch(`/admin/${table}/rows?${qs}`)
+      const res = r.ok ? await r.json() : null
       if (res && res.rows) {
         setRows((prev) => {
           const seen = new Set(prev.map((r) => r.id))

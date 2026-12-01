@@ -48,7 +48,6 @@ export default async function Settings() {
       id: 'company',
       label: 'Company Profile',
       icon: 'ph-buildings',
-      title: 'Company Profile & Entity Details',
       description: 'Official corporate details printed on quotations, delivery orders, and tax invoices.',
       content: (
         <div>
@@ -61,7 +60,6 @@ export default async function Settings() {
       id: 'bank',
       label: 'Bank Accounts',
       icon: 'ph-bank',
-      title: 'Bank Accounts & Wire Details',
       description: 'Bank accounts printed on quotes and proforma invoices, in this order. Add as many as you need.',
       content: (
         <div>
@@ -96,7 +94,6 @@ export default async function Settings() {
       id: 'documents',
       label: 'Documents & Terms',
       icon: 'ph-file-text',
-      title: 'Official Letterhead & Document Terms',
       description: 'Header logo image and standard commercial legal terms included on documents.',
       content: (
         <div>
@@ -124,7 +121,6 @@ export default async function Settings() {
       id: 'numbering',
       label: 'Numbering & VAT',
       icon: 'ph-hash',
-      title: 'VAT Rate & Document Numbering',
       description: 'Standard VAT tax percentage and automated document numbering rules.',
       content: (
         <div>
@@ -161,7 +157,6 @@ export default async function Settings() {
       id: 'approvals',
       label: 'Approvals & Stock',
       icon: 'ph-seal-check',
-      title: 'Quotation Approvals & Inventory Link',
       description: 'Value thresholds for automated sign-off and Finished Goods store allocation.',
       content: (
         <div>
@@ -188,10 +183,10 @@ export default async function Settings() {
           )}
 
           <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid var(--border)' }}>
-            <h4 style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <i className="ph ph-warehouse" />
               Finished Goods Store Integration
-            </h4>
+            </h3>
             <div className="fgrid-2">
               <div className="fg">
                 <label htmlFor="fg_store">FG store orders ship from</label>
@@ -228,7 +223,6 @@ export default async function Settings() {
       id: 'usage',
       label: 'System Usage',
       icon: 'ph-gauge',
-      title: 'Database & Storage Usage Quota',
       description: 'Live cloud capacity, file storage usage, and monthly active user stats.',
       content: (
         <div>
@@ -243,17 +237,17 @@ export default async function Settings() {
       <form action={saveSettings}>
         <UnsavedGuard />
 
-        <div className="tbl-top" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+        <div className="tbl-top" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', gap: '12px' }}>
           <div>
-            <h2 className="tbl-ttl" style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h2 className="tbl-ttl" style={{ fontSize: '1.25rem' }}>
               <i className="ph ph-gear" />
               Company Settings
             </h2>
-            <span className="muted text-sm" style={{ display: 'block', marginTop: '2px' }}>
+            <span className="muted text-sm d-block mt-2">
               Company profile, bank details, documents, VAT & numbering
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <div className="d-flex ai-c gap-14 f-wrap">
             {s.updated_by && (
               <span className="muted text-xs">
                 Last saved by <b>{s.updated_by}</b> · {new Date(s.updated_at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short' })}

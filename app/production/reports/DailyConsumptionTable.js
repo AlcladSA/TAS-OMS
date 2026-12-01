@@ -142,7 +142,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
       {/* ── Main Day-wise Consumption Table Card ── */}
       <div className="card">
         <div className="tbl-top">
-          <div className="d-flex ai-c gap-8 flex-wrap">
+          <div className="d-flex ai-c gap-8 f-wrap">
             <h2 className="tbl-ttl">
               <i className="ph ph-calendar" />Day-wise Raw Material Consumption
               <span className="badge b-none">{filteredDays.length} days</span>
@@ -217,7 +217,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
                   <th style={{ width: 40, paddingRight: 0 }}>
                     <button
                       type="button"
-                      className="btn btn-ghost btn-xs btn-icon"
+                      className="btn btn-ghost btn-xs btn-ic"
                       title={expanded.size === filteredDays.length ? 'Collapse all' : 'Expand all'}
                       onClick={toggleAll}
                       aria-label="Toggle all rows"
@@ -258,7 +258,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
                           <td style={{ paddingRight: 0 }}>
                             <button
                               type="button"
-                              className="btn btn-ghost btn-xs btn-icon"
+                              className="btn btn-ghost btn-xs btn-ic"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 toggle(d.date)
@@ -271,7 +271,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
                           </td>
                           <td className="nowrap fw6">{day(d.date)}</td>
                           <td data-label="Lines & DPRs">
-                            <div className="d-flex ai-c gap-6 flex-wrap">
+                            <div className="d-flex ai-c gap-6 f-wrap">
                               {d.dprs?.map((dpr) => (
                                 <span key={dpr} className="badge b-none text-xs">{dpr}</span>
                               ))}
@@ -389,7 +389,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
                                           </td>
                                           <td className="num" data-label="Variance">
                                             {m.diff_pct !== 0 ? (
-                                              <span className={`badge ${Math.abs(m.diff_pct) > 5 ? 'b-danger' : 'b-warn'}`}>
+                                              <span className={`badge ${Math.abs(m.diff_pct) > 5 ? 'b-bad' : 'b-warn'}`}>
                                                 {m.diff_pct > 0 ? `+${m.diff_pct}%` : `${m.diff_pct}%`}
                                               </span>
                                             ) : (
@@ -465,7 +465,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
                     <Fragment key={d.date}>
                       <tr className="grp" style={{ background: 'var(--fill-2)' }}>
                         <td colSpan={8} style={{ padding: '8px 20px' }}>
-                          <div className="d-flex jc-sb ai-c flex-wrap gap-8">
+                          <div className="d-flex jc-sb ai-c f-wrap gap-8">
                             <div>
                               <span className="fw7">{day(d.date)}</span>
                               <span className="muted text-xs ml-8">
@@ -500,7 +500,7 @@ export default function DailyConsumptionTable({ days = [], totals = {}, from, to
                           </td>
                           <td className="num" data-label="Variance">
                             {m.diff_pct !== 0 ? (
-                              <span className={`badge ${Math.abs(m.diff_pct) > 5 ? 'b-danger' : 'b-warn'}`}>
+                              <span className={`badge ${Math.abs(m.diff_pct) > 5 ? 'b-bad' : 'b-warn'}`}>
                                 {m.diff_pct > 0 ? `+${m.diff_pct}%` : `${m.diff_pct}%`}
                               </span>
                             ) : (

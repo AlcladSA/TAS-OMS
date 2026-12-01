@@ -205,12 +205,12 @@ export default function PlantClient({ rows, isOpen, here, tab = 'open', counts =
           </tbody>
           </table>
         ) : (
-          <div className="empty" style={{ padding: '52px 20px', textAlign: 'center' }}>
-            <i className="ph ph-factory" style={{ fontSize: '2.5rem', color: 'var(--muted)', marginBottom: 10, display: 'inline-block' }} />
-            <h3 style={{ margin: '0 0 6px', fontSize: '1rem', fontWeight: 700 }}>
+          <div className="empty">
+            <i className="ph ph-factory" />
+            <h3>
               No lines in {TAB_NAMES[tab] || 'this queue'}
             </h3>
-            <p className="muted text-sm" style={{ margin: '0 auto 16px', maxWidth: 420 }}>
+            <p style={{ maxWidth: 420, marginInline: 'auto' }}>
               {otherPopulated ? (
                 <>All lines in this queue are clear. <strong>{otherPopulated[1]}</strong> {otherPopulated[1] === 1 ? 'line is' : 'lines are'} currently in <strong>{TAB_NAMES[otherPopulated[0]]}</strong>.</>
               ) : (
