@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { db, go, logEvent, requireRole } from '@/lib/server'
 import { invError, invMasters } from '@/lib/inventory'
 import { parseCSV } from '@/lib/csv'
+import { removeInvoices, saveInvoice } from '@/lib/drive'
 import { plural, qty as fmt, today } from '@/lib/tas'
 
 // Inventory phase 1: admin and manager do everything; only admin approves or rejects a PO.
@@ -71,7 +72,7 @@ async function setPOStatus(fd, me, from, patch, action) {
   const path = str(fd, 'back') || `/inventory/po?view=${id}`
   const { data, error } = await db().from('purchase_orders')
     .update({ ...patch, action_by: me.full_name, action_at: new Date().toISOString() })
-    .eq('id', id).eq('status', from).select('po_no')
+    .eq('id', id).in('status', [].concat(from)).select('po_no')
   if (error) go(path, 'error', invError(error))
   if (!data?.length) go(path, 'error', 'This PO changed meanwhile: check its status and try again.')
   await logEvent(null, me, action, `${data[0].po_no}${patch.reason ? ` · ${patch.reason}` : ''}`)
@@ -96,7 +97,7 @@ export async function closePO(fd) {
   const reason = str(fd, 'reason')
   const back = str(fd, 'back') || `/inventory/po?view=${str(fd, 'id')}`
   if (!reason) go(back, 'error', 'Give a reason for closing it before everything arrived.')
-  await setPOStatus(fd, me, 'APPROVED', { status: 'CLOSED', reason }, 'PO closed')
+  await setPOStatus(fd, me, ['APPROVED', 'ON_HOLD'], { status: 'CLOSED', reason }, 'PO closed')
 }
 
 // ── GRN and incoming QC ──
@@ -104,9 +105,13 @@ export async function createGRN(_prev, fd) {
   const me = await requireRole('manager')
   const date = dateOf(fd)
   if (!date) return { error: 'Pick the date the goods arrived, not in the future.' }
-  const lines = fd.getAll('po_item').map((id) => ({ po_item: Number(id), qty: num(fd.get(`qty_${id}`)) }))
-    .filter((l) => !Number.isNaN(l.qty) && l.qty !== 0)
+  // rate: the price actually charged (prefilled with the PO rate); left out when blank, so the PO rate is kept.
+  const lines = fd.getAll('po_item').map((id) => {
+    const rate = num(fd.get(`rate_${id}`))
+    return { po_item: Number(id), qty: num(fd.get(`qty_${id}`)), ...(Number.isNaN(rate) ? {} : { rate }) }
+  }).filter((l) => !Number.isNaN(l.qty) && l.qty !== 0)
   if (lines.some((l) => !(l.qty > 0))) return { error: 'Received quantities must be above 0.' }
+  if (lines.some((l) => l.rate < 0)) return { error: "A rate can't be below 0." }
   if (!lines.length) return { error: 'Enter the received quantity on at least one line.' }
   const { data: no, error } = await db().rpc('create_grn', {
     p_head: { po: str(fd, 'po'), store: str(fd, 'store'), date, invoice_no: str(fd, 'invoice_no'), notes: str(fd, 'notes'), by: me.full_name },
@@ -114,19 +119,44 @@ export async function createGRN(_prev, fd) {
   })
   if (error) return { error: invError(error) }
   const { data: g } = await db().from('grns').select('id, po:purchase_orders(po_no)').eq('grn_no', no).single()
-  await logEvent(null, me, 'GRN created', `${no} · ${g.po.po_no} · ${plural(lines.length, 'line')}`)
+  // Vendor invoice file (optional) goes to Google Drive after the GRN is saved, so a failed upload never loses the receipt.
+  const file = fd.get('invoice_file')
+  let fileNote = ''
+  if (file?.size) {
+    if (!/^(application\/pdf|image\/)/.test(file.type)) fileNote = ' The invoice file was not attached: only PDF or image files can be uploaded.'
+    else {
+      let key = null
+      try { key = await saveInvoice(`${no} - ${file.name}`, file, 'Vendor Invoices') } catch (e) { console.error('GRN invoice upload:', e.message) }
+      const { error: e2 } = key ? await db().from('grns').update({ invoice_path: key }).eq('id', g.id) : { error: null }
+      if (!key) fileNote = ' The invoice file could not be saved to Google Drive; try again later.'
+      else if (e2) {
+        await removeInvoices([key]).catch(() => {})
+        fileNote = /invoice_path/.test(e2.message) ? ' The invoice file was not attached: run supabase/migrate-038.sql in Supabase first.' : ` The invoice file was not attached: ${e2.message}`
+      }
+    }
+  }
+  await logEvent(null, me, 'GRN created', `${no} · ${g.po.po_no} · ${plural(lines.length, 'line')}${file?.size && !fileNote ? ` · invoice ${file.name}` : ''}`)
   const back = str(fd, 'back')
-  done(back || '/inventory/po?tab=grn', `${no} saved. Enter the QC result to put the accepted quantity into stock.`)
+  done(back || '/inventory/po?tab=grn', `${no} saved.${fileNote} Enter the QC result to put the accepted quantity into stock.`)
 }
 
+// QC ends with a decision (the form's Pass / Reject buttons, QC_DECISION in grn/qc.js).
+// Pass: accepted quantity goes into stock (any rejected quantity typed on a line is still rejected).
+// Reject: everything received is rejected (back on the PO as pending), needs a reason, and the PO goes On hold.
 export async function qcGRN(_prev, fd) {
   const me = await requireRole('manager')
   const id = str(fd, 'id')
   const path = str(fd, 'back') || `/inventory/po?view_grn=${id}`
+  const reject = str(fd, 'decision') === 'REJECT'
   // Batch rows with checklist results (migrate-030): one JSON field from GrnQcForm.
   if (str(fd, 'batches')) {
     let lines
     try { lines = JSON.parse(str(fd, 'batches')) } catch { return { error: 'The check form could not be read. Reload and try again.' } }
+    if (reject) {
+      const why = lines.flatMap((l) => l.batches).map((b) => b.reason).find(Boolean)
+      if (!why) return { error: 'Type why it is rejected in Remarks / reason, then press Reject.' }
+      for (const l of lines) for (const b of l.batches) Object.assign(b, { rejected: b.qty, reason: b.reason || why })
+    }
     for (const l of lines) {
       for (const [n, b] of l.batches.entries()) {
         if (!(b.qty > 0)) return { error: `Batch ${n + 1}: enter its quantity.` }
@@ -138,17 +168,45 @@ export async function qcGRN(_prev, fd) {
     if (error) return { error: /Could not find the function|does not exist/.test(error.message) ? 'Run migrate-030.sql in Supabase first.' : invError(error) }
     const nb = lines.reduce((t, l) => t + l.batches.length, 0)
     const rej = lines.filter((l) => l.batches.some((b) => b.rejected > 0))
-    await logEvent(null, me, 'GRN QC done', `${no} · ${plural(nb, 'batch', 'batches')}${rej.length ? ` · ${plural(rej.length, 'line')} with rejections` : ' · all accepted'}`)
-    done(path, `${no}: QC saved with ${plural(nb, 'batch', 'batches')}, accepted quantity is in stock.`)
+    const hold = reject ? await holdPO(id, me, lines.flatMap((l) => l.batches)[0].reason) : ''
+    await logEvent(null, me, reject ? 'GRN rejected at QC' : 'GRN QC done', `${no} · ${plural(nb, 'batch', 'batches')}${reject ? ' · all rejected' : rej.length ? ` · ${plural(rej.length, 'line')} with rejections` : ' · all accepted'}`)
+    done(path, reject ? `${no}: rejected, nothing went into stock.${hold}` : `${no}: passed with ${plural(nb, 'batch', 'batches')}, accepted quantity is in stock.`)
   }
-  const lines = fd.getAll('item').map((i) => ({ id: Number(i), rejected: num(fd.get(`rej_${i}`) || 0), remarks: str(fd, `rem_${i}`) }))
+  let lines = fd.getAll('item').map((i) => ({ id: Number(i), rejected: num(fd.get(`rej_${i}`) || 0), remarks: str(fd, `rem_${i}`) }))
+  if (reject) {
+    const why = lines.map((l) => l.remarks).find(Boolean)
+    if (!why) return { error: 'Type why it is rejected in Reason, then press Reject.' }
+    const { data: items } = await db().from('grn_items').select('id, qty').eq('grn_id', id)
+    const qtyOf = Object.fromEntries((items || []).map((i) => [i.id, Number(i.qty)]))
+    lines = lines.map((l) => ({ ...l, rejected: qtyOf[l.id] ?? l.rejected, remarks: l.remarks || why }))
+  }
   if (lines.some((l) => !(l.rejected >= 0))) return { error: 'Rejected quantities must be 0 or more.' }
   if (lines.some((l) => l.rejected > 0 && !l.remarks)) return { error: 'Say why on every line with a rejected quantity.' }
   const { data: no, error } = await db().rpc('qc_grn', { p_grn: Number(id), p_lines: lines, p_by: me.full_name })
   if (error) return { error: invError(error) }
   const rej = lines.filter((l) => l.rejected > 0)
-  await logEvent(null, me, 'GRN QC done', `${no}${rej.length ? ` · ${plural(rej.length, 'line')} with rejections` : ' · all accepted'}`)
-  done(path, `${no}: QC saved, accepted quantity is in stock.`)
+  const hold = reject ? await holdPO(id, me, lines[0].remarks) : ''
+  await logEvent(null, me, reject ? 'GRN rejected at QC' : 'GRN QC done', `${no}${reject ? ' · all rejected' : rej.length ? ` · ${plural(rej.length, 'line')} with rejections` : ' · all accepted'}`)
+  done(path, reject ? `${no}: rejected, nothing went into stock.${hold}` : `${no}: passed, accepted quantity is in stock.`)
+}
+
+// A GRN rejected at QC puts its PO On hold (migrate-039): no more GRNs until Release hold or Close.
+// Returns the sentence the toast adds.
+async function holdPO(grnId, me, why) {
+  const { data: g } = await db().from('grns').select('grn_no, po:purchase_orders(id, po_no)').eq('id', grnId).single()
+  const { data, error } = await db().from('purchase_orders')
+    .update({ status: 'ON_HOLD', reason: `${g.grn_no} rejected at QC: ${why}`, action_by: me.full_name, action_at: new Date().toISOString() })
+    .eq('id', g.po.id).eq('status', 'APPROVED').select('id')
+  if (error) return /status_check/.test(error.message) ? ` ${g.po.po_no} could not go on hold: run supabase/migrate-039.sql in Supabase first.` : ` ${g.po.po_no} could not go on hold: ${error.message}`
+  if (!data?.length) return ''
+  await logEvent(null, me, 'PO on hold', `${g.po.po_no} · ${g.grn_no} rejected at QC: ${why}`)
+  return ` ${g.po.po_no} is on hold until it is released or closed.`
+}
+
+// On hold → Approved again (goods can be received), e.g. the vendor will replace the rejected material.
+export async function releasePO(fd) {
+  const me = await requireRole('manager')
+  await setPOStatus(fd, me, 'ON_HOLD', { status: 'APPROVED', reason: str(fd, 'reason') || null }, 'PO hold released')
 }
 
 // ── Issue / transfer between stores ──

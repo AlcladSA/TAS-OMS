@@ -5,6 +5,7 @@ import { DISPATCH, STATUS, actionData, day, int, money, payState, plural, totals
 import { ClickRow, CustName, DocsMenu, LinkBusy } from '../ui'
 import OrderDialog from './OrderDialog'
 import OrderActions from './OrderActions'
+import { stockCell } from './stockCell'
 // Details come from a GET route, not a Server Action, so a slow server never blocks the dialog.
 const loadOrderDetail = (id) => fetch(`/orders/${id}/detail`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
 
@@ -23,6 +24,7 @@ export default function OrdersView({
   SORTS,
   accounts = [],
   defaultAccount = '',
+  fgPos = null, // { [fg_item_id]: { stock, reserved, free, in_qc, planned } }; null when no FG store is set
 }) {
   const [activeOrder, setActiveOrder] = useState(initialView || null)
   const [history, setHistory] = useState(initialHistory || null)
@@ -360,6 +362,7 @@ export default function OrdersView({
                                   <th>Product / Description</th>
                                   <th>Color</th>
                                   <th className="r">Ordered</th>
+                                  <th className="r" title="Finished goods in the plant FG store: free = not reserved for other orders">In stock</th>
                                   <th className="r">Rate (SAR)</th>
                                   <th className="r">Total (SAR)</th>
                                   <th>Status</th>
@@ -384,6 +387,7 @@ export default function OrdersView({
                                       </td>
                                       <td>{it.color_name || <span className="muted">—</span>}</td>
                                       <td className="num fw6">{int(it.qty)} PCS</td>
+                                      <td className="num">{stockCell(fgPos, it, balance)}</td>
                                       <td className="num">{money(it.price)}</td>
                                       <td className="num fw6">{money(it.total)}</td>
                                       <td>
@@ -403,7 +407,7 @@ export default function OrdersView({
                                 })}
                                 {(!o.items || o.items.length === 0) && (
                                   <tr>
-                                    <td colSpan={8} className="muted text-center" style={{ padding: '16px' }}>
+                                    <td colSpan={9} className="muted text-center" style={{ padding: '16px' }}>
                                       No items in this order
                                     </td>
                                   </tr>
@@ -441,6 +445,7 @@ export default function OrdersView({
           historyLoading={historyLoading}
           accounts={accounts}
           defaultAccount={defaultAccount}
+          fgPos={fgPos}
         />
       )}
     </>

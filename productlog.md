@@ -1049,3 +1049,13 @@ Audit: FLOW-AUDIT-2026-10-31.html (https://claude.ai/artifact/1WfXyPwRY923p3dcQK
 - **New customer** button next to the customer field on New quotation: pop-up (name, mobile, email, VAT, CR, country, address) → `quickAddCustomer` (any quoting role, next auto code, assigned to the sales user, activity logged) → selected on the quote.
 - **Settings tabs 12 → 7:** Company · Customers & vendors · Products & BOM (Items, BOM) · Materials · Plants & stores · QC formats (Formats, Checks) · Users & activity. Merged tabs show sub-tabs (SettingsShell); pages unchanged. The phone More sheet still lists every page.
 - Icon font rebuilt (`npm run icons`): ph-barcode, ph-flag-checkered, ph-list-magnifying-glass were missing.
+
+## 68. QC reports in paper format, GRN invoice + rate, QC Pass / Reject with PO hold, stock on orders (1 Dec 2026)
+- **Needs `supabase/migrate-038.sql` and `migrate-039.sql`** (both run in Supabase on 1 Dec 2026).
+- **QC reports, exact paper formats:** `lib/qcFormats.js` holds FM/01-08 (incoming, cell for cell from All Quality Incoming Formats NEW.xls) and FM/09 (finished goods); `app/inventory/QcSheet.js` prints them (logo `public/tas-logo.png`, cropped from the letterhead). QC report links in the PO, GRN and FG QC Document columns (`/inventory/print?type=qc&id=|po=`, `/production/qc/report`). The TAS batch and the vendor batch print in separate cells.
+- **GRN vendor invoice:** New GRN takes a PDF / image (≤ 3.5 MB) → Google Drive "Vendor Invoices" (`saveInvoice(name, file, subFolder)`), `grns.invoice_path`; opened via `/inventory/grn/[id]/invoice` (📎 in the GRN list and dialog). A failed upload never loses the GRN.
+- **GRN rate:** Rate column on New GRN (PO currency, prefilled with the PO rate, "Changed from PO" hint) → `grn_items.rate` (create_grn replaced in migrate-038); shown with the PO rate under it in the GRN list and dialog (`grn/rate.js`). Stock is still not valued by price.
+- **QC decision:** Save check is now **Reject / Pass** (`QC_DECISION`, ActionForm takes several submit buttons). Reject rejects everything received (reason required) and puts the PO **On hold** (migrate-039 status ON_HOLD): no GRNs until **Release hold** (back to Approved) or Close.
+- **Orders:** In stock column (free FG in the plant store vs what the line still needs) in the expanded items and the order dialog (`orders/stockCell.js`, `fgPosition`).
+- Dropdowns: type your own value under "Other" (Combobox `allowCustom`, payment method).
+- Tested on 1 Dec with test PO-2026-002 / GRN-2026-002 (rate 11 vs 10, test invoice, rejected → hold → released).

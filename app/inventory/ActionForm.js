@@ -11,6 +11,7 @@ import { UnsavedGuard, useRouteFoot } from '../ui'
 export default function ActionForm({ action, submit, footLeft = null, className, children }) {
   const [state, formAction, pending] = useActionState(action, null)
   const [submitting, setSubmitting] = useState(null)
+  const [clicked, setClicked] = useState(null) // which of several submit buttons was pressed
   const errRef = useRef(null)
   const formRef = useRef(null)
   const id = useId()
@@ -20,15 +21,17 @@ export default function ActionForm({ action, submit, footLeft = null, className,
     e.preventDefault()
     const sub = e.nativeEvent?.submitter || null
     setSubmitting(sub?.name === 'only_row' ? sub.value : 'all')
+    setClicked(sub?.value || null)
     const fd = new FormData(e.currentTarget, sub)
     startTransition(() => formAction(fd))
   }
   const bulkPending = pending && submitting === 'all'
-  const button = submit && (
-    <button form={id} className={submit.cls || 'btn btn-primary btn-lg'} disabled={pending || submit.disabled}>
-      {bulkPending ? <span className="spin" /> : <i className={`ph ${submit.icon}`} />}{bulkPending ? 'Saving…' : submit.label}
+  // submit: one button, or a list (e.g. Reject / Pass) whose name + value go with the form.
+  const button = submit && [].concat(submit).map((b) => (
+    <button key={b.value || b.label} form={id} name={b.name} value={b.value} className={b.cls || 'btn btn-primary btn-lg'} disabled={pending || b.disabled}>
+      {bulkPending && (!b.value || b.value === clicked) ? <span className="spin" /> : <i className={`ph ${b.icon}`} />}{bulkPending && (!b.value || b.value === clicked) ? 'Saving…' : b.label}
     </button>
-  )
+  ))
   return (
     <form id={id} ref={formRef} onSubmit={send} className={className}>
       <UnsavedGuard />

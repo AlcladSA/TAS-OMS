@@ -32,10 +32,11 @@ const LIMIT = 200
 // Open = still needs something (approval, or goods to come). Fully received, closed and rejected POs are in All.
 // The old status links (?show=APPROVED / CLOSED / REJECTED) still filter, they just have no toggle.
 const SHOWS = {
-  open: ['PENDING', 'APPROVED'],
+  open: ['PENDING', 'APPROVED', 'ON_HOLD'],
   PENDING: ['PENDING'],
   to_receive: ['APPROVED'],
-  all: ['PENDING', 'APPROVED', 'CLOSED', 'REJECTED'],
+  all: ['PENDING', 'APPROVED', 'ON_HOLD', 'CLOSED', 'REJECTED'],
+  ON_HOLD: ['ON_HOLD'],
   APPROVED: ['APPROVED'],
   CLOSED: ['CLOSED'],
   REJECTED: ['REJECTED'],
@@ -79,7 +80,7 @@ export default async function POList({ searchParams }) {
   // 2. GRN Query (when on grn tab)
   let grnQ = db().from('grns')
     .select(isGrn
-      ? '*, po:purchase_orders!inner(id, po_no, vendor_name), store:stores(name, plant_code), items:grn_items(*, m:materials(code, name, uom))'
+      ? '*, po:purchase_orders!inner(id, po_no, vendor_name, currency), store:stores(name, plant_code), items:grn_items(*, pi:po_items(rate), m:materials(code, name, uom))'
       : 'id, status'
     )
     .order('id', { ascending: false })
@@ -101,7 +102,7 @@ export default async function POList({ searchParams }) {
 
   const grnQuery = viewGrnId
     ? db().from('grns')
-        .select('*, po:purchase_orders(id, po_no, vendor_name, vendor:vendors(address, vat_no, mobile)), store:stores(name, plant_code), items:grn_items(*, m:materials(code, name, uom, kind, thickness, width, qc_form))')
+        .select('*, po:purchase_orders(id, po_no, vendor_name, currency, vendor:vendors(address, vat_no, mobile)), store:stores(name, plant_code), items:grn_items(*, pi:po_items(rate), m:materials(code, name, uom, kind, thickness, width, qc_form))')
         .eq('id', viewGrnId).maybeSingle()
     : Promise.resolve({ data: null })
   // GRN QC: checks, inspection formats and this GRN's batch rows (migrate-030 / 031). Before 031 runs the checks
@@ -116,7 +117,7 @@ export default async function POList({ searchParams }) {
 
   const posForGrnQuery = isReceiving
     ? db().from('purchase_orders')
-        .select('id, po_no, po_date, plant_code, vendor_name, items:po_items(*, m:materials(code, name, uom))')
+        .select('id, po_no, po_date, plant_code, vendor_name, currency, items:po_items(*, m:materials(code, name, uom))')
         .eq('status', 'APPROVED')
         .order('id', { ascending: false })
         .limit(200)

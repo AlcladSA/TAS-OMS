@@ -4,6 +4,7 @@ import { cancelOrder, deleteOrder, deletePayment, saveProduction, shortClose } f
 import { CustName, LinkBusy, Modal, ModalFoot, PlantStatus, RouteDialog, DocView, TypeToConfirm } from '../ui'
 import OrderActions, { PaymentAction, PiAction, TaxAction } from './OrderActions'
 import MarkReadyModal from '../plant/MarkReadyModal'
+import { stockCell } from './stockCell'
 
 // Order profile shown as a large dialog over the orders list (FMS viewOrderDetails).
 // Sections run in the order people work: next step, items and dispatch, DO batches, then the reference
@@ -102,7 +103,7 @@ function nextStep(o) {
   return ['info', 'ph-arrow-right', <>Next: {todo.map((t, i) => <span key={i}>{i ? (i === todo.length - 1 ? ' and ' : ', ') : ''}{t}</span>)}.</>]
 }
 
-export default function OrderDialog({ o, history, me, back, closeHref, openBatchPi, onClose, historyLoading, accounts = [], defaultAccount = '' }) {
+export default function OrderDialog({ o, history, me, back, closeHref, openBatchPi, onClose, historyLoading, accounts = [], defaultAccount = '', fgPos = null }) {
   const t = totals(o.items, o.transport, o.vat_rate)
   const approved = o.status === 'APPROVED'
   const open = dispatchOpen(o)
@@ -225,6 +226,7 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
                 <th>#</th>
                 <th>Material</th>
                 <th className="r">Ordered</th>
+                <th className="r" title="Finished goods in the plant FG store: free = not reserved for other orders">In stock</th>
                 <th className="r" title="Marked ready and not shipped yet">Ready to ship</th>
                 <th className="r">Dispatched</th>
                 <th className="r">Balance</th>
@@ -253,6 +255,7 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
                       </span>
                     </td>
                     <td className="num c-n" data-label="Ordered">{int(it.qty)}</td>
+                    <td className="num c-n" data-label="In stock">{stockCell(fgPos, it, balance)}</td>
                     <td className="num c-n" data-label="Ready to ship">{int(it.ready_qty) || <span className="muted">0</span>}</td>
                     <td className="num c-n" data-label="Dispatched">{int(it.dispatched_qty) || 0}</td>
                     <td className="num fw6 c-n" data-label="Balance">{int(balance)}</td>

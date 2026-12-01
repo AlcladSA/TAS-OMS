@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { can, money, qty } from '@/lib/tas'
-import { approvePO, closePO, rejectPO } from '../actions'
+import { approvePO, closePO, rejectPO, releasePO } from '../actions'
 import { Combobox, Modal, ModalFoot } from '../../ui'
 
 // Why a PO is closed before everything arrived: pick one, or Other to type it.
@@ -36,6 +36,7 @@ export default function POActions({ po, me, back, receiveHref, qcHref }) {
   const pendingQty = Number(po.pending_qty || 0)
   const isPending = po.status === 'PENDING'
   const isApproved = po.status === 'APPROVED'
+  const onHold = po.status === 'ON_HOLD'
 
   const pendingQC = (po.grns || []).find((g) => g.status === 'QC_PENDING')
 
@@ -107,8 +108,34 @@ export default function POActions({ po, me, back, receiveHref, qcHref }) {
         </Link>
       )}
 
+      {/* 2a. On hold (a GRN was rejected at QC): release it to receive again, or close it below */}
+      {onHold && can(me, 'manager') && (
+        <Modal
+          title={`Release ${po.po_no}`}
+          icon="ph-play-circle"
+          label="Release hold"
+          ariaLabel={`Release the hold on ${po.po_no}`}
+          btnIcon="ph-play-circle"
+          btnClass="btn btn-warn btn-sm"
+          size="small"
+        >
+          <form action={releasePO}>
+            {Hidden}
+            <div className="modal-body">
+              <p><b>{po.po_no}</b> is on hold{po.reason ? <>: {po.reason}</> : ''}.</p>
+              <p className="muted text-sm">Releasing it makes it Approved again, so the pending quantity (including what was rejected) can be received on a new GRN.</p>
+              <div className="fg">
+                <label htmlFor={`rel-${po.id}`}>Note</label>
+                <input id={`rel-${po.id}`} name="reason" placeholder="e.g. vendor will replace the rejected material" />
+              </div>
+            </div>
+            <ModalFoot label="Release hold" icon="ph-play-circle" cls="btn-success" />
+          </form>
+        </Modal>
+      )}
+
       {/* 2b. Close: part received and the rest won't come (e.g. 2,000 kg ordered, 1,500 kg arrived) */}
-      {isApproved && pendingQty > 0 && can(me, 'manager') && (
+      {(isApproved || onHold) && pendingQty > 0 && can(me, 'manager') && (
         <Modal
           title={`Close ${po.po_no}`}
           icon="ph-prohibit"

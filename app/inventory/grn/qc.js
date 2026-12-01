@@ -4,6 +4,12 @@
 // isn't in it; PASS_FAIL fails on 'FAIL'.
 
 const list = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean)
+// QC ends with a decision. Pass: accepted quantity goes into stock (any rejected quantity typed on a line is still
+// rejected). Reject: everything received is rejected and the PO goes On hold (qcGRN in app/inventory/actions.js).
+export const QC_DECISION = [
+  { label: 'Reject', icon: 'ph-x-circle', cls: 'btn btn-danger', name: 'decision', value: 'REJECT' },
+  { label: 'Pass', icon: 'ph-seal-check', cls: 'btn btn-success', name: 'decision', value: 'PASS' },
+]
 export const optionsOf = (c) => list(c.options)
 const round = (n) => +n.toFixed(4)
 

@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import Link from 'next/link'
 import { QUEUE_MINE, attachPayments, batchQueues, db, fetchOrder, filterOrders, findOrder, myWorkIds, orderCounts, orderHistory, requireRole } from '@/lib/server'
 import { defaultPaymentAccountOf, getSettings, paymentAccountsOf } from '@/lib/settings'
+import { fgPosition } from '@/lib/production'
 import { can } from '@/lib/tas'
 import { IntentLink, LinkBusy } from '../ui'
 import OrdersView from './OrdersView'
@@ -70,7 +71,7 @@ export default async function Orders({ searchParams }) {
   const own = (q) => (me.role === 'sales' ? q.eq('salesperson_id', me.id) : q)
 
   const base = own(db().from('orders')
-    .select('id, quote_no, quote_date, customer_name, customer_code, contact_no, vat_no, cr_no, address, salesperson_name, status, dispatch_status, doc_no, do_date, pi_date, tax_invoice_path, transport, vat_rate, action_by, action_at, reject_reason, short_close_reason, notes, items:order_items(id, item_no, brand, grade, color_code, core, width, length, thickness, description, qty, price, total, delivered_qty, ready_qty, dispatched_qty, color_name, m2, production_status, coil_date), batches:order_batches(id, batch_no, do_no, do_date, pi_no, pi_date, tax_invoice_path, vehicle_no, driver, transport, items:batch_items(id, do_qty, do_m2, invoiced_m2, invoiced_price, invoiced_total, order_item:order_items(brand, grade, color_code, core, color_name, width, length, thickness, description, price)))')
+    .select('id, quote_no, quote_date, customer_name, customer_code, contact_no, vat_no, cr_no, address, salesperson_name, status, dispatch_status, doc_no, do_date, pi_date, tax_invoice_path, transport, vat_rate, action_by, action_at, reject_reason, short_close_reason, notes, items:order_items(id, item_no, fg_item_id, brand, grade, color_code, core, width, length, thickness, description, qty, price, total, delivered_qty, ready_qty, dispatched_qty, color_name, m2, production_status, coil_date), batches:order_batches(id, batch_no, do_no, do_date, pi_no, pi_date, tax_invoice_path, vehicle_no, driver, transport, items:batch_items(id, do_qty, do_m2, invoiced_m2, invoiced_price, invoiced_total, order_item:order_items(brand, grade, color_code, core, color_name, width, length, thickness, description, price)))')
     .order(SORTS[sort][0], { ascending: SORTS[sort][1] }).order('id', { ascending: false }).range((page - 1) * PAGE, page * PAGE))
   let q = status === 'MINE' ? QUEUE_MINE(base, mine) : filterOrders(base, status, b)
   if (term) q = q.or(`quote_no.ilike.%${term}%,customer_name.ilike.%${term}%,doc_no.ilike.%${term}%`)
@@ -88,7 +89,14 @@ export default async function Orders({ searchParams }) {
   const more = orders?.length > PAGE
   const rows = orders?.slice(0, PAGE)
   rows?.forEach((o) => o.items.sort((a, b) => a.item_no - b.item_no))
-  if (rows?.length) await attachPayments(rows) // each PI's paid amount, for Record Payment and the payment badge
+  // Each PI's paid amount (Record Payment, payment badge), and plant FG stock for the items table's In stock column
+  // (only when an FG store is set in Company Settings, like Dispatch Items; only this page's products go to the browser).
+  const [, pos] = await Promise.all([
+    rows?.length ? attachPayments(rows) : null,
+    rows?.length && s.fg_store ? fgPosition() : null,
+  ])
+  // The order opened by link (?view=) may not be on this page: its products go too.
+  const fgPos = pos && Object.fromEntries([...rows, ...(view ? [view] : [])].flatMap((o) => o.items || []).filter((i) => pos[i.fg_item_id]).map((i) => [i.fg_item_id, pos[i.fg_item_id]]))
 
   // The list's own URL part: nothing for the home list.
   const listOf = (s) => (s === home ? {} : s ? { status: s } : { show: 'all' })
@@ -252,6 +260,7 @@ export default async function Orders({ searchParams }) {
           SORTS={SORTS}
           accounts={accounts}
           defaultAccount={defaultAccount}
+          fgPos={fgPos}
         />
         {(page > 1 || more) && (
           <div className="tbl-foot center">

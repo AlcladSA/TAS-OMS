@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { day, plural, qty } from '@/lib/tas'
 import { DocView } from '../../ui'
+import { GrnRate } from './rate'
 
 export default function GRNTable({ rows = [], listParams = {}, term = '', show = 'pending' }) {
   const [expanded, setExpanded] = useState(() => new Set())
@@ -124,15 +125,24 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
                 <td data-label="Store">
                   {g.store?.name} <span className="muted">{g.store?.plant_code}</span>
                 </td>
-                <td data-label="Invoice">{g.invoice_no || <span className="muted">—</span>}</td>
+                <td data-label="Invoice">
+                  {g.invoice_no || (!g.invoice_path && <span className="muted">—</span>)}
+                  {g.invoice_path && (
+                    <a href={`/inventory/grn/${g.id}/invoice`} target="_blank" rel="noopener" className="btn-link ml-4" title="Open the vendor invoice file"
+                      aria-label={`Open the vendor invoice file of ${g.grn_no}`} onClick={(e) => e.stopPropagation()}><i className="ph ph-paperclip" /></a>
+                  )}
+                </td>
                 <td className="num" data-label="Lines">{items.length}</td>
                 <td className="nowrap" data-label="Document">
                   <DocView
                     href={`/inventory/print?type=grn&id=${g.id}`}
                     icon="ph-file-text"
-                    label={g.status === 'DONE' ? 'GRN & QC' : 'GRN slip'}
-                    title={`${g.grn_no} · Goods Receipt Note${g.status === 'DONE' ? ' & QC Report' : ''}`}
+                    label="GRN slip"
+                    title={`${g.grn_no} · Goods Receipt Note`}
                   />
+                  {g.status === 'DONE' && (
+                    <DocView href={`/inventory/print?type=qc&id=${g.id}`} icon="ph-seal-check" label="QC report" title={`${g.grn_no} · Incoming inspection report`} />
+                  )}
                 </td>
                 <td className="nowrap" data-label="QC">
                   {g.status === 'DONE' ? (
@@ -235,6 +245,7 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
                               <th>Code</th>
                               <th>UoM</th>
                               <th className="r">Received</th>
+                              <th className="r" title="Rate charged at receipt; the PO rate shows under it when different">Rate</th>
                               <th className="r">Accepted</th>
                               <th className="r">Rejected</th>
                               <th>QC Remarks</th>
@@ -250,6 +261,7 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
                                 <td>{it.m?.code || '—'}</td>
                                 <td>{it.m?.uom || '—'}</td>
                                 <td className="num fw6">{qty(it.qty)}</td>
+                                <td className="num"><GrnRate it={it} cur={g.po?.currency} /></td>
                                 <td className="num fw6" style={{ color: 'var(--btn-ok)' }}>
                                   {g.status === 'DONE' ? qty(it.accepted_qty ?? it.qty) : '—'}
                                 </td>
@@ -261,7 +273,7 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
                             ))}
                             {items.length === 0 && (
                               <tr>
-                                <td colSpan={8} className="muted text-center" style={{ padding: '16px' }}>
+                                <td colSpan={9} className="muted text-center" style={{ padding: '16px' }}>
                                   No items in this receipt
                                 </td>
                               </tr>

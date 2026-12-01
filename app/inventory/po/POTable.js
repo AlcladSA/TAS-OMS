@@ -144,6 +144,9 @@ export default function POTable({
                     label="PO doc"
                     title={`${p.po_no} · Purchase Order`}
                   />
+                  {(p.grns || []).some((g) => g.status === 'DONE') && (
+                    <DocView href={`/inventory/print?type=qc&po=${p.id}`} icon="ph-seal-check" label="QC report" title={`${p.po_no} · Incoming inspection reports`} />
+                  )}
                 </td>
                 <td className="nowrap" data-label="Status"><span className={`badge ${cls}`}>{label}</span></td>
                 <td className="r nowrap" data-label="Actions">
