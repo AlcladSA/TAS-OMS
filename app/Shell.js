@@ -23,7 +23,7 @@ const LIST_TITLES = {
 const MY_WORK_ROLES = ['approver', 'plant', 'operations', 'accounts']
 // Top bar: the area's name (the same word as the sidebar), then what this page or tab does.
 const PAGES = [
-  [/^\/$/, 'Dashboard', 'Orders, production and work waiting on you'],
+  [/^\/$/, 'Today', 'Orders, production and work waiting on you'],
   [/^\/orders\/new/, 'New quotation', 'Pick the customer and lines, then submit for approval'],
   [/^\/orders\/\d+\/edit/, 'Edit order', 'Admin correction: customer, salesperson, lines and prices'],
   [/^\/admin\/settings/, 'Settings', 'Company, documents, VAT, numbering and approval rules'],

@@ -5,7 +5,7 @@ import { invTodo } from '@/lib/todo'
 import { CustName, LinkBusy } from './ui'
 import OrderActions from './orders/OrderActions'
 
-export const metadata = { title: 'Dashboard' }
+export const metadata = { title: 'Today' }
 
 // One line of a count list in the side rail: name, a short note, the count on the right.
 function Row({ href, n, label, sub }) {
