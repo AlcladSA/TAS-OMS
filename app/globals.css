@@ -320,6 +320,12 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* Ship (truck + pieces): one width for 8 to 999 pieces so the numbers line up down the Actions column. */
 .ship-btn { min-width: 64px; font-variant-numeric: tabular-nums; }
 /* GRN QC (migrate-030): one block per received line, its batch rows below; red = out of spec. */
+/* Settings → Bank Accounts: one card per account (app/admin/settings/BankAccounts.js). */
+.bank-list { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.bank-row { width: 100%; margin: 0; padding: 12px 14px 14px; border: 1px solid var(--border); border-radius: 12px; display: grid; grid-template-columns: 2fr 1.2fr 0.6fr 1.6fr 2.2fr; gap: 10px 12px; }
+.bank-row-ttl { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; font-size: 0.8125rem; font-weight: 700; color: var(--sub); }
+.bank-row .fg { margin: 0; min-width: 0; }
+@media (max-width: 900px) { .bank-row { grid-template-columns: 1fr 1fr; } .bank-row .bank-bank, .bank-row .bank-iban { grid-column: 1 / -1; } }
 /* RM stock: a row's batches open underneath it (app/inventory/StockRow.js). */
 .batch-box { margin-top: 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-ctl); overflow: hidden; }
 .batch-box .tbl :is(th, td):first-child { padding-left: 14px; }

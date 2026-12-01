@@ -1,7 +1,8 @@
 import { requireRole } from '@/lib/server'
 import { defaultPaymentAccountOf, getSettings, paymentAccountsOf } from '@/lib/settings'
 import { invMasters, storeLabel } from '@/lib/inventory'
-import { money } from '@/lib/tas'
+import { bankAccountsOf, money } from '@/lib/tas'
+import BankAccounts from './BankAccounts'
 import { saveSettings } from '../actions'
 import { Combobox, FileDrop, Submit, UnsavedGuard } from '../../ui'
 import UsagePanel from './UsagePanel'
@@ -12,10 +13,6 @@ export const metadata = { title: 'Company Settings' }
 const COMPANY_FIELDS = [
   ['NAME', 'Company name', 'full'], ['ADDRESS', 'Address', 'full'], ['CR_NO', 'CR no'], ['VAT_NO', 'VAT no'],
   ['HELPLINE', 'Helpline'], ['EMAIL', 'Email'],
-]
-const BANK_FIELDS = [
-  ['BANK_NAME', 'Bank name'], ['SWIFT', 'SWIFT code'], ['BANK_ACC', 'Account no (SAR)'], ['IBAN', 'IBAN (SAR)'],
-  ['BANK_ACC_USD', 'Account no (USD)'], ['IBAN_USD', 'IBAN (USD)'],
 ]
 
 // Company, documents, VAT, number formats and approval rules. Everything here is read by the
@@ -65,10 +62,10 @@ export default async function Settings() {
       label: 'Bank Accounts',
       icon: 'ph-bank',
       title: 'Bank Accounts & Wire Details',
-      description: 'Settlement accounts and SWIFT wire transfer details printed on quotes and proforma invoices.',
+      description: 'Bank accounts printed on quotes and proforma invoices, in this order. Add as many as you need.',
       content: (
         <div>
-          <div className="fgrid-2">{BANK_FIELDS.map(field)}</div>
+          <BankAccounts initial={bankAccountsOf(s)} />
           <div className="fg mt-16">
             <label htmlFor="payment_accounts">Receiving accounts (for Record Payment, one per line)</label>
             <textarea
