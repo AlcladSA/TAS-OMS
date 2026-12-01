@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import LogoMark from './Logo'
 import Form from 'next/form'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
@@ -347,7 +348,7 @@ export default function Shell({ me, nav, settings, logout, children }) {
       <aside className="sb" aria-label="Main navigation" style={{ '--tabs': tabs }}>
         <button type="button" className="sb-brand" onClick={toggleSb} aria-label="Collapse or expand the sidebar">
           {/* Same mark as the favicon (app/icon.svg) */}
-          <div className="sb-logo"><svg viewBox="12 16 40 34" aria-hidden="true"><path d="M12 50V30l11 7v-7l11 7v-7l11 7V16h7v34z" /></svg></div>
+          <div className="sb-logo"><LogoMark fill="var(--on-accent)" cut="var(--accent)" /></div>
           <div>
             <div className="sb-name">TAS OS</div>
             <div className="sb-sub">TAS International Mfg.</div>

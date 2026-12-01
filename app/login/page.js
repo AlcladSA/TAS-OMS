@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import LogoMark from '../Logo'
 import { revalidatePath } from 'next/cache'
 import { authClient, db, go } from '@/lib/server'
 import { PasswordInput, Submit } from '../ui'
@@ -35,7 +36,7 @@ export default async function LoginPage({ searchParams }) {
       <div className="login-box">
         <div className="login-logo">
           {/* Same mark as the sidebar and the favicon */}
-          <div className="logo-ic"><svg viewBox="12 16 40 34" aria-hidden="true"><path d="M12 50V30l11 7v-7l11 7v-7l11 7V16h7v34z" /></svg></div>
+          <div className="logo-ic"><LogoMark fill="var(--on-accent)" cut="var(--accent)" /></div>
           <div>
             <h1>TAS OS</h1>
             <p>TAS International Manufacturing Co.</p>
