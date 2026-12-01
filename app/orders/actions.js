@@ -5,7 +5,7 @@ import { QUEUES, batchQueues, db, findOrder, getOrder, go, logEvent, nextCustome
 import { removeInvoices, saveInvoice } from '@/lib/drive'
 import { getSettings } from '@/lib/settings'
 import { fgPosition } from '@/lib/production'
-import { PAY_METHODS, PRODUCTION, calcM2, prodLabel, prodStatus, day, describe, dispatchOpen, int, invoiceTotal, lineTotal, money, payState, plural, readyOf, round2, today, totals } from '@/lib/tas'
+import { PRODUCTION, calcM2, prodLabel, prodStatus, day, describe, dispatchOpen, int, invoiceTotal, lineTotal, money, payState, plural, readyOf, round2, today, totals } from '@/lib/tas'
 
 const num = (v) => (String(v ?? '').trim() === '' ? NaN : Number(v))
 // After an action, land back where it was started: the order dialog, the list row or Dispatch Items.
@@ -545,11 +545,12 @@ export async function recordPayment(fd) {
   const path = back(fd, o.id)
   const amount = round2(num(fd.get('amount')))
   const date = String(fd.get('paid_on') || '')
-  const method = String(fd.get('method') || '')
+  // A listed method or one typed as "Other" in the dropdown.
+  const method = String(fd.get('method') || '').trim().slice(0, 40)
   const account = String(fd.get('account') || '').trim().slice(0, 120)
   if (!(amount > 0)) go(path, 'error', 'Enter the amount received (above 0).')
   if (!isDate(date) || date > today()) go(path, 'error', 'Pick the date the payment was received, not in the future.')
-  if (!PAY_METHODS.includes(method)) go(path, 'error', 'Pick how it was paid.')
+  if (!method) go(path, 'error', 'Pick how it was paid.')
   const storedMethod = account ? `${method} · ${account}` : method
   const ref = String(fd.get('reference') || '').trim().slice(0, 100)
   const note = String(fd.get('note') || '').trim().slice(0, 300)

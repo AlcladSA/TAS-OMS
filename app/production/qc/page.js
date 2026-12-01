@@ -3,7 +3,7 @@ import { db, requireRole } from '@/lib/server'
 import { storeLabel } from '@/lib/inventory'
 import { SHIFTS, prodMissing, prodTabCounts } from '@/lib/production'
 import { day, qty } from '@/lib/tas'
-import { ClickRow, LinkBusy, RouteDialog } from '../../ui'
+import { ClickRow, DocView, LinkBusy, RouteDialog } from '../../ui'
 import { isBad, shown } from '../../inventory/grn/qc'
 import { qcProduction } from '../actions'
 import ProdTabs from '../ProdTabs'
@@ -78,7 +78,8 @@ export default async function FgQc({ searchParams }) {
                       <td className="num fw6" data-label="Good pcs">{qty(r.good_qty)}</td>
                       <td data-label="Line inspection">{readings.length
                         ? <span className={`badge ${out ? 'b-bad' : 'b-ok'}`}>{readings.length} {readings.length === 1 ? 'reading' : 'readings'}{out ? ` · ${out} out of spec` : ''}</span>
-                        : <span className="muted text-sm">None</span>}</td>
+                        : <span className="muted text-sm">None</span>}
+                        {(readings.length > 0 || fin) && <DocView href={`/production/qc/report?dpr=${r.p.id}`} icon="ph-seal-check" label="QC report" title={`${r.p.dpr_no} · Online / final inspection report`} />}</td>
                       <td data-label="Final tests">{fin ? <span className="badge b-ok">Done</span> : <span className="muted text-sm">Not yet</span>}</td>
                       <td data-label="Action"><Link prefetch={false} href={checkHref(r.id)} scroll={false} className="btn btn-sm btn-success"><LinkBusy /><i className="ph ph-seal-check" />Check</Link></td>
                     </ClickRow>

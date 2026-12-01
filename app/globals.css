@@ -330,6 +330,35 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .batch-box { margin-top: 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-ctl); overflow: hidden; }
 .batch-box .tbl :is(th, td):first-child { padding-left: 14px; }
 .batch-note { margin: 0; padding: 6px 14px 8px; }
+/* QC sheets laid out like the company's paper formats (app/inventory/QcSheet.js FM/01-08, Fm09.js FM/09). */
+.doc.qcs { padding: 4mm; font: 700 9.5px/1.25 Arial, Helvetica, sans-serif; }
+.qcs-t { table-layout: fixed; border: 2px solid #000; }
+.qcs-t :is(td, th) { border: 1px solid #000; padding: 3px 4px; vertical-align: middle; white-space: pre-line; overflow-wrap: anywhere; height: 20px; }
+.qcs-t th { text-align: right; font-weight: 700; }
+.qcs-logo { text-align: center; }
+.qcs-logo img { width: 70%; max-width: 110px; height: auto; }
+.qcs-co { text-align: center; font-size: 11.5px; }
+.qcs-addr { text-align: center; font-size: 8.5px; }
+.qcs-c { text-align: center; }
+.qcs-l { text-align: left !important; }
+.qcs-b { font-weight: 700; }
+.qcs-issue span { display: inline-block; width: 25%; text-align: center; font-size: 8.5px; }
+.qcs-head td { background: var(--qcs-head); text-align: center; font-size: 9px; }
+.qcs-row td { height: 34px; }
+.qcs-res { text-align: center; font-weight: 400; font-size: 10px; }
+.qcs-bad { color: #c00000; font-weight: 700; }
+.qcs-rem td, .qcs-rem th { height: 56px; font-weight: 400; }
+.qcs-sign td { height: 70px; vertical-align: bottom; padding-bottom: 14px; }
+.qcs-sign span { display: inline-block; width: 50%; text-align: center; }
+.qcs-red td { color: #c00000; }
+.qcs-v { color: #000; font-weight: 400; }
+.qcs-final td { background: #daeef3; text-align: center; height: 38px; font-style: italic; }
+.qcs-fg-row td { height: 28px; font-weight: 400; }
+.qcs-batch td { height: 44px; vertical-align: top; }
+.qcs-land .doc.qcs { width: 277mm; font-size: 8.5px; }
+.qcs-land .qcs-head td { font-style: italic; font-size: 8px; }
+@page qc-land { size: A4 landscape; margin: 8mm; }
+@media print { .qcs-land { page: qc-land; } }
 .qc-line { border-top: 1px solid var(--border); }
 .qc-line-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 16px 6px; }
 .qc-tbl th { white-space: nowrap; vertical-align: bottom; }
@@ -474,13 +503,16 @@ option, optgroup { background-color: var(--card); color: var(--text); font-famil
 }
 .grn-header-row {
   display: grid;
-  grid-template-columns: minmax(200px, 1.8fr) minmax(130px, 0.9fr) minmax(180px, 1.3fr) minmax(200px, 1.6fr);
+  grid-template-columns: minmax(200px, 1.8fr) minmax(130px, 0.9fr) minmax(180px, 1.3fr) minmax(180px, 1.4fr) minmax(150px, 1fr);
   gap: 14px;
   align-items: flex-end;
 }
 .grn-header-row > .fg {
   grid-column: auto !important;
 }
+.grn-file { width: 100%; min-height: 38px; justify-content: flex-start; cursor: pointer; overflow: hidden; }
+.grn-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grn-file:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (max-width: 900px) {
   .grn-header-row { grid-template-columns: 1fr 1fr !important; }
 }
@@ -1473,6 +1505,9 @@ dialog.modal > :is(form, .modal-form) { display: flex; flex-direction: column; m
   justify-content: center;
   gap: 6px;
 }
+/* "Other": a typed value that isn't in the list (Combobox allowOther) */
+.combobox-other { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--link); font-weight: 600; font-size: 0.75rem; }
+.combobox-hint { display: flex; align-items: center; gap: 6px; padding: 8px 12px; margin-top: 2px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.75rem; }
 .combobox-opt {
   padding: 8px 12px;
   border-radius: 8px;

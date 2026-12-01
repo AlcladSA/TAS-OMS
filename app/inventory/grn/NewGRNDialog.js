@@ -1,12 +1,14 @@
 'use client'
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { day, qty, today } from '@/lib/tas'
+import { day, money, qty, today } from '@/lib/tas'
 import { Combobox, LinkBusy, RouteDialog, UnsavedGuard } from '../../ui'
 import { createGRN } from '../actions'
 
 export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, closeHref, list = {} }) {
   const [filter, setFilter] = useState('')
+  const [invFile, setInvFile] = useState('')
+  const [rates, setRates] = useState({}) // rate typed per PO line, only to show "changed from PO"
   const term = filter.trim().toLowerCase()
 
   const po = selectedPoId ? pos.find((p) => String(p.id) === String(selectedPoId)) : null
@@ -206,6 +208,27 @@ export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, clos
               <label htmlFor="notes">Notes</label>
               <input id="notes" name="notes" placeholder="Vehicle no, remarks…" />
             </div>
+            <div className="fg">
+              <label htmlFor="invoice_file">Invoice file</label>
+              <label className="btn btn-ghost btn-sm grn-file" title={invFile || 'Attach the vendor invoice (PDF or photo, up to 3.5 MB)'}>
+                <i className="ph ph-paperclip" />
+                <span className="grn-file-name">{invFile || 'Upload invoice'}</span>
+                <input
+                  id="invoice_file"
+                  name="invoice_file"
+                  type="file"
+                  accept="application/pdf,image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files[0]
+                    // Server actions accept 4 MB in all (next.config.mjs); keep room for the rest of the form.
+                    e.target.setCustomValidity(f && f.size > 3.5 * 1048576 ? `This file is ${(f.size / 1048576).toFixed(1)} MB; the limit is 3.5 MB.` : '')
+                    e.target.reportValidity()
+                    setInvFile(f?.name || '')
+                  }}
+                />
+              </label>
+            </div>
           </div>
           {!plantStores.length && (
             <p className="red text-sm mt-10">
@@ -218,7 +241,7 @@ export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, clos
           <div className="tbl-top">
             <div>
               <h2 className="tbl-ttl"><i className="ph ph-package" />Received quantity</h2>
-              <span className="muted text-sm">Up to 2% over pending is accepted. Leave blank if nothing came.</span>
+              <span className="muted text-sm">Up to 2% over pending is accepted. Leave blank if nothing came. Change the rate if the invoice price differs from the PO.</span>
             </div>
             {items.some((i) => i.pending_qty > 0) && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={fillAllPending}>
@@ -234,6 +257,7 @@ export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, clos
                   <th className="r" style={{ width: 140 }}>Ordered</th>
                   <th className="r" style={{ width: 140 }}>Pending</th>
                   <th className="r" style={{ width: 170 }}>Received now</th>
+                  <th className="r" style={{ width: 170 }} title="Price actually charged; change it if the invoice differs from the PO">Rate ({po.currency || 'SAR'})</th>
                 </tr>
               </thead>
               <tbody>
@@ -271,6 +295,24 @@ export default function NewGRNDialog({ pos = [], stores = [], selectedPoId, clos
                           />
                           <span className="muted text-xs" style={{ minWidth: 24, textAlign: 'left' }}>{i.m?.uom}</span>
                         </div>
+                      </td>
+                      <td className="r" data-label={`Rate (${po.currency || 'SAR'})`}>
+                        <input
+                          name={`rate_${i.id}`}
+                          className="qty"
+                          style={{ width: 110, textAlign: 'right' }}
+                          type="number"
+                          inputMode="decimal"
+                          step="any"
+                          min={0}
+                          defaultValue={i.rate}
+                          disabled={isClosed}
+                          onChange={(e) => setRates((r) => ({ ...r, [i.id]: e.target.value }))}
+                          aria-label={`Rate ${i.m?.name}`}
+                        />
+                        {rates[i.id] != null && rates[i.id] !== '' && Number(rates[i.id]) !== Number(i.rate) && (
+                          <span className="mat-sub fw6" style={{ color: 'var(--warn-fg)' }}>Changed from PO {money(i.rate)}</span>
+                        )}
                       </td>
                     </tr>
                   )

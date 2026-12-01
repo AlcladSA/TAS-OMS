@@ -837,6 +837,7 @@ export function Combobox({
   disabled = false,
   className = '',
   wide = false,
+  allowOther, // let the user type a value that isn't listed ("Other"); default: on for plain text lists, off for ID lists
 }) {
   const isControlled = value !== undefined
   const [selectedVal, setSelectedVal] = useState(isControlled ? value : defaultValue)
@@ -896,9 +897,12 @@ export function Combobox({
       : { value: String(opt), label: String(opt) }
   )
 
+  // A typed value only makes sense where the stored value is the text itself (not a customer / store id).
+  const other = allowOther ?? (normOptions.length > 0 && normOptions.every((o) => o.value === o.label))
   const selectedOpt = normOptions.find((o) => o.value === String(selectedVal))
+    || (other && selectedVal ? { value: String(selectedVal), label: String(selectedVal) } : undefined)
 
-  const filtered = query.trim()
+  const matches = query.trim()
     ? normOptions.filter((o) => {
         const q = query.toLowerCase()
         return (
@@ -909,6 +913,11 @@ export function Combobox({
         )
       })
     : normOptions
+  // "Other": the typed text as its own last option, unless it is exactly one of the list.
+  const typed = query.trim()
+  const filtered = other && typed && !normOptions.some((o) => o.label.toLowerCase() === typed.toLowerCase())
+    ? [...matches, { value: typed, label: typed, other: true }]
+    : matches
 
   useEffect(() => {
     function handleDocClick(e) {
@@ -1059,6 +1068,7 @@ export function Combobox({
                 >
                   <div className="combobox-opt-text">
                     <div className="combobox-opt-line">
+                      {opt.other && <span className="combobox-other"><i className="ph ph-pencil-simple" />Other:</span>}
                       <span className="combobox-opt-label"><bdi>{opt.label}</bdi></span>
                       {opt.badge && <span className="badge b-blue">{opt.badge}</span>}
                     </div>
@@ -1069,6 +1079,7 @@ export function Combobox({
               )
             })
           )}
+          {other && !typed && <div className="combobox-hint"><i className="ph ph-pencil-simple" />Not in the list? Type it to use your own.</div>}
         </div>
       )}
     </div>
@@ -1204,6 +1215,7 @@ export function FilterSelect({ children, onChange, name, value, defaultValue = '
         value={value}
         defaultValue={defaultValue}
         options={opts}
+        allowOther={false}
         placeholder={placeholder || opts[0]?.label || 'Select…'}
         onChange={(v, opt) => {
           onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } }, opt)

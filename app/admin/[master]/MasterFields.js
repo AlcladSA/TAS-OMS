@@ -35,6 +35,7 @@ export default function MasterFields({ cfg, row, people, lists }) {
                 name={c}
                 defaultValue={row ? String(row[c] ?? '') : String(cfg.defaults?.[c] ?? '')}
                 required={req}
+                allowOther={false} // fixed lists: the database only accepts these values
                 placeholder={req ? 'Select…' : '—'}
                 options={[
                   ...(!req ? [{ value: '', label: '—' }] : []),

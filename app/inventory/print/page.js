@@ -5,12 +5,15 @@ import { dmy, money, qty } from '@/lib/tas'
 import { PrintButton } from '../../ui'
 import Slip from '../Slip'
 import { poTotals } from '../po/poMoney'
-import { isBad, minMaxOf, resultText, shown } from '../grn/qc'
+import { resultText } from '../grn/qc'
+import { qcSheets } from '../QcSheet'
 
-// Standalone printable document for PO (?type=po&id=) and GRN (+ QC reports, ?type=grn&id=).
+// Standalone printable document for PO (?type=po&id=), GRN (+ QC reports, ?type=grn&id=) and QC reports only
+// (?type=qc&id=<grn> or ?type=qc&po=<po id>: every checked GRN of the order).
 // Renders cleanly inside DocView's iframe (?embed=1) as well as standalone in a browser tab.
 export async function generateMetadata({ searchParams }) {
   const sp = await searchParams
+  if (sp.type === 'qc') return { title: { absolute: 'QC report' } }
   if (!/^\d+$/.test(sp.id || '')) return { title: 'Document' }
   if (sp.type === 'po') {
     const { data } = await db().from('purchase_orders').select('po_no').eq('id', sp.id).maybeSingle()
@@ -27,9 +30,9 @@ export default async function InventoryPrint({ searchParams }) {
   await requireRole('manager')
   const sp = await searchParams
   const id = /^\d+$/.test(sp.id || '') ? Number(sp.id) : null
-  const type = sp.type === 'grn' ? 'grn' : sp.type === 'po' ? 'po' : null
+  const type = ['grn', 'po', 'qc'].includes(sp.type) ? sp.type : null
 
-  if (!id || !type) {
+  if (!type || !(id || (type === 'qc' && /^\d+$/.test(sp.po || '')))) {
     return (
       <div className="empty">
         <i className="ph ph-file-dashed" />
@@ -86,15 +89,38 @@ export default async function InventoryPrint({ searchParams }) {
     )
   }
 
-  const [{ data: grn }, checks, batches, forms] = await Promise.all([
+  // ?type=qc: only the QC sheets, of one GRN (id) or of every checked GRN of a PO (po).
+  const poId = type === 'qc' && /^\d+$/.test(sp.po || '') ? Number(sp.po) : null
+  const grnIds = poId
+    ? ((await db().from('grns').select('id').eq('po_id', poId).eq('status', 'DONE').order('id')).data || []).map((g) => g.id)
+    : [id]
+  const [{ data: grnList }, checks, allBatches, forms] = await Promise.all([
     db().from('grns')
       .select('*, po:purchase_orders(id, po_no, vendor_name, vendor:vendors(address, vat_no, mobile)), store:stores(name, plant_code), items:grn_items(*, m:materials(code, name, uom, kind, thickness, width, qc_form))')
-      .eq('id', id).maybeSingle(),
+      .in('id', grnIds.length ? grnIds : [0]).order('id'),
     db().from('qc_checks').select('*').not('form', 'is', null).order('code').then((r) => (r.error ? null : r.data)),
-    db().from('grn_batches').select('*, gi:grn_items!inner(grn_id)').eq('gi.grn_id', id).order('id').then((r) => (r.error ? [] : r.data)),
+    db().from('grn_batches').select('*, gi:grn_items!inner(grn_id)').in('gi.grn_id', grnIds.length ? grnIds : [0]).order('id').then((r) => (r.error ? [] : r.data)),
     db().from('qc_forms').select('*').then((r) => Object.fromEntries((r.data || []).map((x) => [x.code, x]))),
   ])
+  const sheets = (g) => qcSheets(g, (allBatches || []).filter((b) => b.gi?.grn_id === g.id), checks, forms)
 
+  if (type === 'qc') {
+    const all = (grnList || []).flatMap(sheets)
+    return (
+      <>
+        <div className="page-head no-print">
+          <Link prefetch={false} href={poId ? `/inventory/po?view=${poId}` : `/inventory/po?tab=grn&view_grn=${id}`} className="btn btn-ghost btn-sm"><i className="ph ph-arrow-left" />Back</Link>
+          <div className="acts"><PrintButton docNo={`QC ${grnList?.[0]?.po?.po_no || grnList?.[0]?.grn_no || ''}`} /></div>
+        </div>
+        <div className="doc-scroll">
+          {all.length ? all : <div className="empty"><i className="ph ph-file-dashed" /><h3>No QC report yet</h3><p className="muted">It appears once the goods received on this order are checked.</p></div>}
+        </div>
+      </>
+    )
+  }
+
+  const grn = grnList?.[0]
+  const batches = (allBatches || []).filter((b) => b.gi?.grn_id === id)
   if (!grn) {
     return (
       <div className="empty">
@@ -110,31 +136,7 @@ export default async function InventoryPrint({ searchParams }) {
   const itemOf = Object.fromEntries((grn.items || []).map((i) => [i.id, i]))
   const checksOf = (i) => (checks || []).filter((c) => c.form === i?.m?.qc_form)
 
-  const reports = (batches || []).map((b) => {
-    const i = itemOf[b.grn_item_id]
-    const form = forms[i?.m?.qc_form]
-    if (!form) return null
-    return (
-      <div key={b.id} className="qc-report">
-        <Slip
-          s={s} fno={form.doc_no || form.code} title={form.title}
-          meta={[['DATE OF RECEIVING', dmy(grn.grn_date)], ['REPORT DATE', grn.qc_at ? dmy(grn.qc_at) : ''], ['BATCH NUMBER', b.batch_no], ['RECEIVED QTY', `${qty(b.qty)} ${i?.m?.uom || ''}`]]}
-          party={[
-            ['VENDOR', [grn.po?.vendor_name, `Vendor DO / Invoice No.: ${grn.invoice_no || '—'}`, b.supplier_batch && `Supplier batch: ${b.supplier_batch}`]],
-            ['MATERIAL', [i?.m?.name, i?.m?.code, `${grn.grn_no} · ${grn.po?.po_no || ''}`, form.issue]],
-          ]}
-          heads={['TESTING PROPERTIES', 'METHOD', 'UNIT', 'MIN. RANGE', 'MAX. RANGE', 'TEST RESULTS', 'REMARKS']}
-          rows={checksOf(i).map((c) => {
-            const [lo, hi] = minMaxOf(c, i?.m)
-            const v = b.results?.[c.code]
-            return [c.name, c.method || '', c.unit || '', lo === '' && hi === '' ? c.spec || '' : lo, hi, shown(c, v), isBad(c, i?.m, v) ? 'Out of spec' : '']
-          })}
-          notes={b.rejected_qty > 0 ? `Rejected ${qty(b.rejected_qty)} ${i?.m?.uom || ''}: ${b.reason || ''}. Accepted ${qty(b.qty - b.rejected_qty)}.` : 'Accepted in full.'}
-          signs={[`Tested By${grn.qc_by ? ` (${grn.qc_by})` : ''}`, 'Approved By']}
-        />
-      </div>
-    )
-  }).filter(Boolean)
+  const reports = sheets(grn)
 
   return (
     <>

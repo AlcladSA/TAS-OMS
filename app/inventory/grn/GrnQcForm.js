@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { day, qty as fmt } from '@/lib/tas'
 import { Combobox } from '../../ui'
 import ActionForm from '../ActionForm'
-import { isBad, optionsOf, specText } from './qc'
+import { QC_DECISION, isBad, optionsOf, specText } from './qc'
 
 const row = (q = '') => ({ key: Math.random().toString(36).slice(2), batch_no: '', supplier_batch: '', qty: q, rejected: '', reason: '', results: {} })
 
@@ -27,7 +27,7 @@ export default function GrnQcForm({ action, grnId, storeName, items, checks, for
   }))
 
   return (
-    <ActionForm action={action} className="card" submit={{ label: 'Save check', icon: 'ph-seal-check', cls: 'btn btn-success' }}>
+    <ActionForm action={action} className="card" submit={QC_DECISION}>
       <input type="hidden" name="id" value={grnId} />
       <input type="hidden" name="batches" value={JSON.stringify(payload)} />
       <div className="tbl-top">
