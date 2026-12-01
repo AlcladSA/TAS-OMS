@@ -9,9 +9,9 @@ export default function manifest() {
     background_color: '#F2F2F7',
     theme_color: '#D70015',
     icons: [
-      { src: '/pwa-icon?s=192', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/pwa-icon?s=512', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/pwa-icon?s=512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/pwa-icon?s=192&v=5', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-icon?s=512&v=5', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-icon?s=512&v=5', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
 }
