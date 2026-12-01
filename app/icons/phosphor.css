@@ -39,6 +39,7 @@
 .ph.ph-arrow-square-out:before { content: "\e5de"; }
 .ph.ph-arrows-left-right:before { content: "\e0a0"; }
 .ph.ph-bank:before { content: "\e0b4"; }
+.ph.ph-barcode:before { content: "\e0b8"; }
 .ph.ph-buildings:before { content: "\e102"; }
 .ph.ph-calculator:before { content: "\e538"; }
 .ph.ph-calendar:before { content: "\e108"; }
@@ -57,7 +58,6 @@
 .ph.ph-check-circle:before { content: "\e184"; }
 .ph.ph-check-square:before { content: "\e186"; }
 .ph.ph-check-square-offset:before { content: "\e188"; }
-.ph.ph-circle-half:before { content: "\e18c"; }
 .ph.ph-clipboard-text:before { content: "\e198"; }
 .ph.ph-clock:before { content: "\e19a"; }
 .ph.ph-clock-counter-clockwise:before { content: "\e1a0"; }
@@ -68,7 +68,6 @@
 .ph.ph-dots-three-circle:before { content: "\e200"; }
 .ph.ph-dots-three-outline:before { content: "\e204"; }
 .ph.ph-download-simple:before { content: "\e20c"; }
-.ph.ph-equals:before { content: "\e21c"; }
 .ph.ph-eye:before { content: "\e220"; }
 .ph.ph-eye-slash:before { content: "\e224"; }
 .ph.ph-factory:before { content: "\e760"; }
@@ -77,6 +76,7 @@
 .ph.ph-file-dashed:before { content: "\e704"; }
 .ph.ph-file-text:before { content: "\e23a"; }
 .ph.ph-files:before { content: "\e710"; }
+.ph.ph-flag-checkered:before { content: "\ea38"; }
 .ph.ph-funnel:before { content: "\e266"; }
 .ph.ph-gauge:before { content: "\e628"; }
 .ph.ph-gear:before { content: "\e270"; }
@@ -89,6 +89,7 @@
 .ph.ph-link:before { content: "\e2e2"; }
 .ph.ph-list-checks:before { content: "\eadc"; }
 .ph.ph-list-dashes:before { content: "\e2f4"; }
+.ph.ph-list-magnifying-glass:before { content: "\ebe0"; }
 .ph.ph-lock-simple:before { content: "\e308"; }
 .ph.ph-magnifying-glass:before { content: "\e30c"; }
 .ph.ph-money:before { content: "\e588"; }
@@ -103,7 +104,6 @@
 .ph.ph-power:before { content: "\e3da"; }
 .ph.ph-printer:before { content: "\e3dc"; }
 .ph.ph-prohibit:before { content: "\e3de"; }
-.ph.ph-question:before { content: "\e3e8"; }
 .ph.ph-receipt:before { content: "\e3ec"; }
 .ph.ph-recycle:before { content: "\e75a"; }
 .ph.ph-ruler:before { content: "\e6b8"; }

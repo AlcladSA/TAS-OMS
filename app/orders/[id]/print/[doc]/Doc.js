@@ -1,4 +1,5 @@
-import { dmy, int, money, round2, totals, vatPct, describe } from '@/lib/tas'
+import { Fragment } from 'react'
+import { bankAccountsOf, dmy, int, money, round2, totals, vatPct, describe } from '@/lib/tas'
 
 // Printable Quotation / Delivery Order / Proforma Invoice in the "TAS sales format.xlsx" layout.
 // s = getSettings(): company details, terms and letterhead are edited under Settings → Company.
@@ -17,6 +18,7 @@ export const docReady = (doc, o, batch) => {
 
 export default function Doc({ doc, o, batch, s }) {
   const COMPANY = s.company
+  const banks = bankAccountsOf(s)
   const d = DOCS[doc]
   const isDO = doc === 'do'
 
@@ -171,8 +173,12 @@ export default function Doc({ doc, o, batch, s }) {
             <div>
               <div>For Seller,</div>
               <div>{COMPANY.NAME}</div>
-              <div>Beneficiary Account No.(SAR):- {COMPANY.BANK_ACC}</div>
-              <div>IBAN NO.:- {COMPANY.IBAN}</div>
+              {banks.map((b, i) => (
+                <Fragment key={i}>
+                  <div>{banks.length > 1 && `${b.bank} · `}Beneficiary Account No.({b.currency}):- {b.acc}</div>
+                  {b.iban && <div>IBAN NO.:- {b.iban}</div>}
+                </Fragment>
+              ))}
             </div>
             <div className="tall">Quotation Accepted By<br /><br />Name:<br /><br />Signature:<br /><br />Stamp:</div>
           </div>
@@ -192,14 +198,21 @@ export default function Doc({ doc, o, batch, s }) {
           {s.pi_terms.map((x, i) => <div key={i}>* {x}</div>)}
           <br />
           <i>BANK ACCOUNT INFORMATION:</i>
-          <div>Beneficiary Bank Name:&nbsp; <b>{COMPANY.BANK_NAME}</b></div>
-          <div>Swift Code: <b>{COMPANY.SWIFT}</b></div>
           <div>Beneficiary Account Name: <b>{COMPANY.NAME}</b></div>
-          <div>Beneficiary Account No.(SAR):- <b>{COMPANY.BANK_ACC}</b></div>
-          <div>IBAN NO.:- <b>{COMPANY.IBAN}</b></div>
-          <br />
-          <div>Beneficiary Account No.(USD):- <b>{COMPANY.BANK_ACC_USD}</b></div>
-          <div>IBAN NO.:- <b>{COMPANY.IBAN_USD}</b></div>
+          {banks.map((b, i) => (
+            <Fragment key={i}>
+              {(i === 0 || b.bank !== banks[i - 1].bank) && (
+                <>
+                  {i > 0 && <br />}
+                  <div>Beneficiary Bank Name:&nbsp; <b>{b.bank}</b></div>
+                  {b.swift && <div>Swift Code: <b>{b.swift}</b></div>}
+                </>
+              )}
+              {i > 0 && b.bank === banks[i - 1].bank && <br />}
+              <div>Beneficiary Account No.({b.currency}):- <b>{b.acc}</b></div>
+              {b.iban && <div>IBAN NO.:- <b>{b.iban}</b></div>}
+            </Fragment>
+          ))}
         </div>
       )}
 

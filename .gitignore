@@ -4,3 +4,6 @@ node_modules
 !.env.example
 .impeccable/hook.cache.json
 .claude/
+
+# Local database backups (may hold customer data)
+backups/

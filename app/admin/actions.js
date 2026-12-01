@@ -3,7 +3,7 @@ import { revalidatePath, updateTag } from 'next/cache'
 import { db, go as redirectTo, logEvent, nextCustomerCode, requireRole } from '@/lib/server'
 import { parseCSV } from '@/lib/csv'
 import { DEFAULTS, getSettings } from '@/lib/settings'
-import { ITEM_LISTS, MASTERS, MATERIAL_CATEGORIES, ROLES, STORE_TYPES } from '@/lib/tas'
+import { ITEM_LISTS, MASTERS, MATERIAL_CATEGORIES, ROLES, STORE_TYPES, parseBankAccounts } from '@/lib/tas'
 
 // Every admin action ends in go(): drop the cached masters (settings, customers, items, salespeople) there,
 // after the write, so the next page load reads them fresh.
@@ -136,7 +136,8 @@ export async function saveSettings(fd) {
   const lines = (k) => String(fd.get(k) || '').split('\n').map((x) => x.trim()).filter(Boolean)
   const n = (k) => (str(fd, k) === '' ? null : Number(str(fd, k)))
   const data = {
-    company: Object.fromEntries(Object.keys(DEFAULTS.company).map((k) => [k, str(fd, `company_${k}`)])),
+    // Fields not on the form any more (the old single-bank fields) keep their saved value.
+    company: Object.fromEntries(Object.keys(DEFAULTS.company).map((k) => [k, fd.has(`company_${k}`) ? str(fd, `company_${k}`) : cur.company[k]])),
     quote_terms: lines('quote_terms'),
     pi_terms: lines('pi_terms'),
     vat_pct: n('vat_pct'),
@@ -150,11 +151,14 @@ export async function saveSettings(fd) {
     fg_link: fd.get('fg_link') === 'on',
     fg_store: str(fd, 'fg_store'),
     fg_auto_reserve: fd.get('fg_auto_reserve') === 'on',
+    bank_accounts: parseBankAccounts(str(fd, 'bank_accounts')),
     payment_accounts: lines('payment_accounts'),
     default_payment_account: str(fd, 'default_payment_account'),
     letterhead_v: cur.letterhead_v,
   }
   if (!data.company.NAME) go(P, 'error', 'Enter the company name.')
+  if (!data.bank_accounts) go(P, 'error', "Couldn't read the bank accounts. Reload the page and try again.")
+  if (data.bank_accounts.some((b) => !b.bank)) go(P, 'error', 'Enter the bank name for every bank account.')
   if (data.fg_link && !data.fg_store) go(P, 'error', 'Pick the FG store orders ship from before connecting orders to FG stock.')
   if (!(data.vat_pct >= 0 && data.vat_pct <= 100)) go(P, 'error', 'VAT must be between 0 and 100%.')
   for (const k of ['quote_prefix', 'do_prefix', 'pi_prefix']) {

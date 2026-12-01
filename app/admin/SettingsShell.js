@@ -3,24 +3,22 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { LinkBusy } from '../ui'
 
+// Settings areas: related pages share one tab and show as sub-tabs under it (the pages themselves are unchanged).
 const ADMIN_NAV = [
-  { href: '/admin/settings', label: 'Company', icon: 'ph-gear' },
-  { href: '/admin/customers', label: 'Customers', icon: 'ph-buildings' },
-  { href: '/admin/items', label: 'Items', icon: 'ph-cube' },
-  { href: '/admin/plants', label: 'Plants', icon: 'ph-factory' },
-  { href: '/admin/stores', label: 'Stores & Lines', icon: 'ph-warehouse' },
-  { href: '/admin/materials', label: 'Materials', icon: 'ph-package' },
-  { href: '/admin/vendors', label: 'Vendors', icon: 'ph-truck' },
-  { href: '/admin/qc_forms', label: 'QC formats', icon: 'ph-clipboard-text' },
-  { href: '/admin/qc_checks', label: 'QC checks', icon: 'ph-list-checks' },
-  { href: '/admin/bom', label: 'BOM & Recipes', icon: 'ph-receipt' },
-  { href: '/admin/users', label: 'Users', icon: 'ph-users-three' },
-  { href: '/admin/activity', label: 'Activity Log', icon: 'ph-clock-counter-clockwise' },
+  { label: 'Company', icon: 'ph-gear', pages: [['/admin/settings', 'Company']] },
+  { label: 'Customers & vendors', icon: 'ph-buildings', pages: [['/admin/customers', 'Customers'], ['/admin/vendors', 'Vendors']] },
+  { label: 'Products & BOM', icon: 'ph-cube', pages: [['/admin/items', 'Items'], ['/admin/bom', 'BOM & Recipes']] },
+  { label: 'Materials', icon: 'ph-package', pages: [['/admin/materials', 'Materials']] },
+  { label: 'Plants & stores', icon: 'ph-factory', pages: [['/admin/plants', 'Plants'], ['/admin/stores', 'Stores & Lines']] },
+  { label: 'QC formats', icon: 'ph-clipboard-text', pages: [['/admin/qc_forms', 'Formats'], ['/admin/qc_checks', 'Checks']] },
+  { label: 'Users & activity', icon: 'ph-users-three', pages: [['/admin/users', 'Users'], ['/admin/activity', 'Activity Log']] },
 ]
 
 const MANAGER_NAV = [
-  { href: '/admin/bom', label: 'BOM & Recipes', icon: 'ph-receipt' },
+  { label: 'BOM & Recipes', icon: 'ph-receipt', pages: [['/admin/bom', 'BOM & Recipes']] },
 ]
+
+const isOn = (pathname, href) => pathname === href || (href !== '/admin/settings' && pathname.startsWith(href))
 
 export default function SettingsShell({ role, children }) {
   const pathname = usePathname()
@@ -31,21 +29,34 @@ export default function SettingsShell({ role, children }) {
   }
 
   const navItems = role === 'manager' ? MANAGER_NAV : ADMIN_NAV
+  const group = navItems.find((g) => g.pages.some(([href]) => isOn(pathname, href)))
 
   // One row of tabs, the same as every other area: no second sidebar eating the table's width.
   return (
     <>
       <nav className="tabs settings-tabs" aria-label="Settings">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href || (item.href !== '/admin/settings' && pathname.startsWith(item.href))
+        {navItems.map((g) => {
+          const isActive = g === group
           return (
-            <Link key={item.href} href={item.href} className={`tab${isActive ? ' on' : ''}`} aria-current={isActive ? 'page' : undefined}>
+            <Link key={g.label} href={g.pages[0][0]} className={`tab${isActive ? ' on' : ''}`} aria-current={isActive ? 'page' : undefined}>
               <LinkBusy />
-              <i className={`ph ${item.icon}`} />{item.label}
+              <i className={`ph ${g.icon}`} />{g.label}
             </Link>
           )
         })}
       </nav>
+      {group?.pages.length > 1 && (
+        <nav className="tabs sec-tabs settings-sub" aria-label={group.label}>
+          {group.pages.map(([href, label]) => {
+            const on = isOn(pathname, href)
+            return (
+              <Link key={href} href={href} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
+                <LinkBusy />{label}
+              </Link>
+            )
+          })}
+        </nav>
+      )}
       {children}
     </>
   )

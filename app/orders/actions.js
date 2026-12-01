@@ -1,7 +1,7 @@
 'use server'
 import { redirect } from 'next/navigation'
-import { revalidatePath } from 'next/cache'
-import { QUEUES, batchQueues, db, findOrder, getOrder, go, logEvent, orderHistory, requireRole } from '@/lib/server'
+import { revalidatePath, updateTag } from 'next/cache'
+import { QUEUES, batchQueues, db, findOrder, getOrder, go, logEvent, nextCustomerCode, orderHistory, requireRole } from '@/lib/server'
 import { removeInvoices, saveInvoice } from '@/lib/drive'
 import { getSettings } from '@/lib/settings'
 import { fgPosition } from '@/lib/production'
@@ -84,6 +84,28 @@ async function creditNote(c, total, skipOrder) {
 }
 
 // Called through useActionState, so errors are returned (keeps the typed form) instead of redirected.
+// New customer straight from the quotation form (anyone who can quote). Gets the next auto code; a sales user's
+// customer is assigned to them. Returns { customer } to select on the form, or { error } — no redirect.
+const NEW_CUSTOMER_COLS = ['name', 'mobile', 'email', 'vat_no', 'cr_no', 'country', 'address']
+export async function quickAddCustomer(fd) {
+  const me = await requireRole('sales')
+  const row = Object.fromEntries(NEW_CUSTOMER_COLS.map((k) => [k, String(fd.get(k) || '').trim().slice(0, 300) || null]))
+  if (!row.name) return { error: 'Enter the customer name.' }
+  if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return { error: 'That email address does not look right.' }
+  if (me.role === 'sales') row.salesperson_id = me.id
+  let data = null
+  let error = null
+  for (let attempt = 0; attempt < 5; attempt++) {
+    row.code = await nextCustomerCode()
+    ;({ data, error } = await db().from('customers').insert(row).select('*').single())
+    if (!error || error.code !== '23505' || /name/.test(error.message)) break
+  }
+  if (error) return { error: error.code === '23505' ? 'A customer with that name already exists: search for it in the list.' : error.message }
+  updateTag('masters') // the quotation form's cached customer list
+  await logEvent(null, me, 'Customer created', `${data.code} · ${data.name} (from a quotation)`)
+  return { customer: data }
+}
+
 export async function createQuote(_prev, fd) {
   const me = await requireRole('sales')
   const { data: c } = await db().from('customers').select('*').eq('id', fd.get('customer_id') || 0).maybeSingle()
