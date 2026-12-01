@@ -1,3 +1,4 @@
+import { day } from '@/lib/tas'
 import { DateRange } from '../../ui'
 import DriveSyncButton from '../../DriveSyncButton'
 
@@ -8,7 +9,10 @@ export default function ReportsHead({ tab, p, exports = [], periodless }) {
   const base = `/admin/reports${tab ? `/${tab}` : ''}`
   return (
     <div className="reports-bar">
-      <h1 className="rpt-title">{TITLES[tab]}</h1>
+      <div>
+        <h1 className="rpt-title">{TITLES[tab]}</h1>
+        <div className="rpt-period">{periodless ? 'As of now' : p.from === p.to ? day(p.from) : `${day(p.from)} to ${day(p.to)}`}</div>
+      </div>
       <div className="reports-bar-acts">
         {periodless ? (
           <span className="sub text-sm">Live: what is waiting right now, whatever the period.</span>

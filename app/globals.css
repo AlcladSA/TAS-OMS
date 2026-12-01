@@ -2709,26 +2709,33 @@ input.qc-ok {
 }
 
 /* Reports: the list of reports on the left, the chosen report on the right */
-.rpt-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.rpt-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
 .rpt-body { min-width: 0; }
-.rpt-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; padding: 12px 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow-1); }
+/* A plain index, like the contents page of a report book: no card, no pills */
+.rpt-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 18px; padding: 4px 16px 4px 0; border-right: 1px solid var(--border); }
 .rpt-nav-group { display: flex; flex-direction: column; gap: 1px; }
-.rpt-nav h2 { font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0 10px 4px; }
-.rpt-nav a { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 0.8125rem; color: var(--text); text-decoration: none !important; }
-.rpt-nav a:hover { background: var(--fill-2); }
-.rpt-nav a.on { background: var(--fill); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
-.rpt-title { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.01em; display: inline-flex; align-items: center; margin: 0; }
+.rpt-nav h2 { font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0 0 4px 12px; }
+.rpt-nav a { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-left: 2px solid transparent; font-size: 0.8125rem; color: var(--sub); text-decoration: none !important; }
+.rpt-nav a:hover { color: var(--text); }
+.rpt-nav a.on { color: var(--text); font-weight: 600; border-left-color: var(--text); }
+.rpt-title { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; display: inline-flex; align-items: center; margin: 0; }
+.rpt-period { font-size: 0.8125rem; color: var(--sub); margin-top: 2px; }
+/* Inside a report the chrome steps back: flat buttons, square-ish tables without a shadow */
+.rpt-body .reports-bar { align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid var(--border2); }
+.rpt-body .reports-bar-acts .btn-ghost { background: none; box-shadow: none; }
+.rpt-body .card { box-shadow: none; border-radius: 6px; }
 .rpt-body tfoot td { border-top: 2px solid var(--border2); background: var(--fill-2); }
 @media (any-pointer: coarse) { .rpt-nav a { min-height: 44px; } }
 @media (max-width: 900px) {
   .rpt-shell { grid-template-columns: 1fr; gap: 12px; }
-  .rpt-nav { position: static; flex-direction: row; gap: 4px; padding: 6px; overflow-x: auto; scrollbar-width: none; }
+  .rpt-nav { position: static; flex-direction: row; gap: 4px; padding: 0; border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
   .rpt-nav-group { flex-direction: row; align-items: center; flex: none; }
   .rpt-nav h2 { display: none; }
   .rpt-nav a { white-space: nowrap; }
-  .rpt-nav a.on { box-shadow: inset 0 -3px 0 var(--accent); }
+  .rpt-nav a { border-left: 0; border-bottom: 2px solid transparent; }
+  .rpt-nav a.on { border-bottom-color: var(--text); }
   /* The totals row of a register on a phone card: label, note and amount on one wrapped line */
   .rpt-body tfoot tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-  .rpt-body tfoot td { border: 0; background: none; padding: 0; width: auto; white-space: nowrap; }
+  .rpt-body tfoot td { display: block; border: 0; background: none; padding: 0; width: auto; min-width: max-content; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
   .rpt-body tfoot td:last-child { margin-left: auto; }
 }
