@@ -74,26 +74,31 @@ export default async function RootLayout({ children }) {
     // more: on phones it sits in the More tab, so the tab bar keeps five tabs.
     const boss = ['admin', 'manager'].includes(me.role)
     nav = [
+      { section: 'Main' },
       { href: '/', label: 'Dashboard', icon: 'ph-squares-four' },
       { href: '/orders', label: 'Orders', icon: 'ph-list-checks', badge: todo },
       // Every approved line in one flat list: mark ready, then ship. On phones it sits in More for admin / manager (five tabs).
       can(me, 'plant') && { href: '/dispatch', label: 'Dispatch Items', icon: 'ph-truck', more: boss },
       ...(boss ? [
-        // Flat navigation list: one clean item per major workflow hub
+        { section: 'Stock' },
         { href: '/inventory/po', label: 'RM Purchase', icon: 'ph-shopping-cart', badge: (me.role === 'admin' ? inv.po : 0) + (inv.grn || 0), match: ['/inventory/grn'], more: true },
         {
           href: '/inventory',
           label: 'RM & FG IMS',
           icon: 'ph-warehouse',
-          match: ['/inventory', '/production/fg', '/inventory/issue', '/inventory/adjust', '/inventory/scrap'],
+          match: ['/inventory', '/production/fg', '/inventory/inwards', '/inventory/issue', '/inventory/adjust', '/inventory/scrap'],
         },
-        can(me, 'plant') && {
-          href: '/production',
-          label: 'Production',
-          icon: 'ph-factory',
-          badge: (inv.toPlan || 0) + (inv.qc || 0),
-          match: ['/production', '/production/dpr', '/production/qc', '/production/plan'],
-        },
+        ...(can(me, 'plant') ? [
+          { section: 'Operations' },
+          {
+            href: '/production',
+            label: 'Production',
+            icon: 'ph-factory',
+            badge: (inv.toPlan || 0) + (inv.qc || 0),
+            match: ['/production', '/production/dpr', '/production/qc', '/production/plan'],
+          },
+        ] : []),
+        { section: 'Insights' },
         { href: '/admin/reports', label: 'Reports', icon: 'ph-chart-bar', match: ['/production/reports'], more: true },
       ] : []),
     ].filter(Boolean)
@@ -107,6 +112,8 @@ export default async function RootLayout({ children }) {
         { href: '/admin/stores', label: 'Stores & Lines', icon: 'ph-warehouse' },
         { href: '/admin/materials', label: 'Materials', icon: 'ph-package' },
         { href: '/admin/vendors', label: 'Vendors', icon: 'ph-truck' },
+        { href: '/admin/qc_forms', label: 'QC formats', icon: 'ph-clipboard-text' },
+        { href: '/admin/qc_checks', label: 'QC checks', icon: 'ph-list-checks' },
         { href: '/admin/bom', label: 'BOM & Recipes', icon: 'ph-receipt' },
         { href: '/admin/users', label: 'Users', icon: 'ph-users-three' },
         { href: '/admin/activity', label: 'Activity Log', icon: 'ph-clock-counter-clockwise' },

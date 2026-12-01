@@ -4,7 +4,7 @@ import { Modal, ModalFoot } from '../ui'
 
 // Dialog to mark line item(s) ready for dispatch (partial or full). Lines may belong to several orders.
 // The quantity field sits right after the material, so it is the first thing to check before saving.
-export default function MarkReadyModal({ lines, back, label = 'Mark Ready', btnClass = 'btn btn-ghost btn-sm' }) {
+export default function MarkReadyModal({ lines, back, label = 'Mark Ready', btnClass = 'btn btn-ghost btn-sm', icon = 'ph-check-square-offset', ariaLabel }) {
   const open = (lines || []).filter((it) => balanceOf(it) - readyOf(it) > 0)
   if (!open.length) return null
   const orderIds = [...new Set(open.map((it) => it.order_id))]
@@ -15,7 +15,8 @@ export default function MarkReadyModal({ lines, back, label = 'Mark Ready', btnC
       title={open.length === 1 ? 'Mark pieces ready for dispatch' : `Mark ${open.length} lines ready for dispatch`}
       icon="ph-check-square-offset"
       label={label}
-      btnIcon="ph-check-square-offset"
+      ariaLabel={ariaLabel}
+      btnIcon={icon}
       btnClass={btnClass}
       size="large"
     >

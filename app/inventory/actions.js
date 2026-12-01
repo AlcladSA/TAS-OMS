@@ -40,14 +40,29 @@ export async function createPO(_prev, fd) {
   if (!str(fd, 'plant')) return { error: 'Pick the plant the material is for.' }
   const lines = readLines(fd)
   if (lines.error) return lines
+  // Currency, its rate to SAR and tax per line (migrate-029).
+  const currency = (str(fd, 'currency') || 'SAR').toUpperCase()
+  if (!/^[A-Z]{3}$/.test(currency)) return { error: 'Pick the PO currency.' }
+  const fx = currency === 'SAR' ? 1 : num(str(fd, 'fx'))
+  if (!(fx > 0)) return { error: `Enter how many SAR 1 ${currency} is.` }
+  const taxes = fd.getAll('tax')
+  for (let i = 0; i < lines.length; i++) {
+    const tax = num(taxes[i] || 0)
+    if (!(tax >= 0 && tax <= 100)) return { error: `Line ${i + 1}: tax must be 0 to 100%.` }
+    lines[i].tax = tax
+  }
+  if (currency !== 'SAR' || lines.some((l) => l.tax)) {
+    const { error: col } = await db().from('po_items').select('tax_pct').limit(1)
+    if (col) return { error: 'Run migrate-029.sql in Supabase first: it adds currency and tax to purchase orders.' }
+  }
   const { data: no, error } = await db().rpc('create_po', {
-    p_head: { date, plant: str(fd, 'plant'), vendor: str(fd, 'vendor'), notes: str(fd, 'notes'), by: me.full_name },
+    p_head: { date, plant: str(fd, 'plant'), vendor: str(fd, 'vendor'), notes: str(fd, 'notes'), by: me.full_name, currency, fx },
     p_lines: lines,
   })
   if (error) return { error: invError(error) }
   const { data: po } = await db().from('purchase_orders').select('id, vendor_name').eq('po_no', no).single()
   await logEvent(null, me, 'PO created', `${no} · ${po.vendor_name} · ${plural(lines.length, 'line')}`)
-  done(`/inventory/po?view=${po.id}`, `${no} created. An admin approves it before goods can be received.`)
+  done('/inventory/po', `${no} created. An admin approves it before goods can be received.`)
 }
 
 // Approve / reject (admin) and close (admin or manager): only from the status each one expects.
@@ -100,13 +115,32 @@ export async function createGRN(_prev, fd) {
   if (error) return { error: invError(error) }
   const { data: g } = await db().from('grns').select('id, po:purchase_orders(po_no)').eq('grn_no', no).single()
   await logEvent(null, me, 'GRN created', `${no} · ${g.po.po_no} · ${plural(lines.length, 'line')}`)
-  const back = str(fd, 'back'); done(back ? `${back}?view_grn=${g.id}` : `/inventory/po?view_grn=${g.id}`, `${no} saved. Enter the QC result to put the accepted quantity into stock.`)
+  const back = str(fd, 'back')
+  done(back || '/inventory/po?tab=grn', `${no} saved. Enter the QC result to put the accepted quantity into stock.`)
 }
 
 export async function qcGRN(_prev, fd) {
   const me = await requireRole('manager')
   const id = str(fd, 'id')
   const path = str(fd, 'back') || `/inventory/po?view_grn=${id}`
+  // Batch rows with checklist results (migrate-030): one JSON field from GrnQcForm.
+  if (str(fd, 'batches')) {
+    let lines
+    try { lines = JSON.parse(str(fd, 'batches')) } catch { return { error: 'The check form could not be read. Reload and try again.' } }
+    for (const l of lines) {
+      for (const [n, b] of l.batches.entries()) {
+        if (!(b.qty > 0)) return { error: `Batch ${n + 1}: enter its quantity.` }
+        if (!(b.rejected >= 0 && b.rejected <= b.qty)) return { error: `Batch ${n + 1}: rejected must be between 0 and its quantity.` }
+        if (b.rejected > 0 && !b.reason) return { error: `Batch ${n + 1}: say why it was rejected.` }
+      }
+    }
+    const { data: no, error } = await db().rpc('qc_grn_batches', { p_grn: Number(id), p_lines: lines, p_by: me.full_name })
+    if (error) return { error: /Could not find the function|does not exist/.test(error.message) ? 'Run migrate-030.sql in Supabase first.' : invError(error) }
+    const nb = lines.reduce((t, l) => t + l.batches.length, 0)
+    const rej = lines.filter((l) => l.batches.some((b) => b.rejected > 0))
+    await logEvent(null, me, 'GRN QC done', `${no} · ${plural(nb, 'batch', 'batches')}${rej.length ? ` · ${plural(rej.length, 'line')} with rejections` : ' · all accepted'}`)
+    done(path, `${no}: QC saved with ${plural(nb, 'batch', 'batches')}, accepted quantity is in stock.`)
+  }
   const lines = fd.getAll('item').map((i) => ({ id: Number(i), rejected: num(fd.get(`rej_${i}`) || 0), remarks: str(fd, `rem_${i}`) }))
   if (lines.some((l) => !(l.rejected >= 0))) return { error: 'Rejected quantities must be 0 or more.' }
   if (lines.some((l) => l.rejected > 0 && !l.remarks)) return { error: 'Say why on every line with a rejected quantity.' }
@@ -127,9 +161,18 @@ export async function createTransfer(_prev, fd) {
   if (from === to) return { error: 'From and To must be different stores.' }
   const lines = readLines(fd)
   if (lines.error) return lines
+  // Batches the store chose per line (migrate-033): JSON [{ batch_no, qty }], or empty = oldest first.
+  const picks = fd.getAll('batches')
+  const withBatches = lines.map(({ material, qty }, i) => {
+    let batches = []
+    try { batches = picks[i] ? JSON.parse(picks[i]).filter((b) => b.qty > 0) : [] } catch { batches = [] }
+    return { material, qty, ...(batches.length && { batches }) }
+  })
+  const bad = withBatches.findIndex((l) => l.batches && Math.abs(l.batches.reduce((t, b) => t + b.qty, 0) - l.qty) > 0.0005)
+  if (bad >= 0) return { error: `Line ${bad + 1}: the batches must add up to its quantity.` }
   const { data: no, error } = await db().rpc('create_transfer', {
     p_head: { from, to, date, requested_by: str(fd, 'requested_by'), notes: str(fd, 'notes'), by: me.full_name },
-    p_lines: lines.map(({ material, qty }) => ({ material, qty })),
+    p_lines: withBatches,
   })
   if (error) return { error: invError(error) }
   // Issued for a production plan (migrate-017): link it, so the plan lists its RM issues.

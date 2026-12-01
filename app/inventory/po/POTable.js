@@ -3,7 +3,9 @@
 import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { PO_STATUS, day, money, plural, qty } from '@/lib/tas'
+import { DocView } from '../../ui'
 import POActions from './POActions'
+import { poTotals } from './poMoney'
 
 export default function POTable({
   rows = [],
@@ -71,8 +73,9 @@ export default function POTable({
           <th>Plant</th>
           <th>Vendor</th>
           <th className="r">Lines</th>
-          <th className="r">Value (SAR)</th>
+          <th className="r">Value</th>
           <th className="r">Pending qty</th>
+          <th>Document</th>
           <th>Status</th>
           <th className="r">Actions</th>
         </tr>
@@ -82,7 +85,8 @@ export default function POTable({
           const isOpen = expanded.has(p.id)
           const [label, cls] = PO_STATUS[p.status] || ['Unknown', 'b-none']
           const items = p.items || []
-          const totalVal = items.reduce((n, i) => n + Number(i.qty || 0) * Number(i.rate || 0), 0)
+          const t = poTotals(p) // in the PO's currency, tax included (migrate-029)
+          const totalVal = t.total
           const pendingTotal = items.reduce((n, i) => n + Math.max(0, Number(i.pending_qty || 0)), 0)
           const pendingQC = (p.grns || []).find((g) => g.status === 'QC_PENDING')
           const poData = {
@@ -131,8 +135,16 @@ export default function POTable({
                 <td data-label="Plant">{p.plant_code}</td>
                 <td className="fw6" data-label="Vendor"><bdi>{p.vendor_name}</bdi></td>
                 <td className="num" data-label="Lines">{items.length}</td>
-                <td className="num" data-label="Value">{money(totalVal)}</td>
+                <td className="num" data-label="Value">{t.cur !== 'SAR' && <span className="muted">{t.cur} </span>}{money(totalVal)}{t.cur !== 'SAR' && <span className="mat-sub">≈ SAR {money(t.sar)}</span>}</td>
                 <td className="num fw6" data-label="Pending qty">{qty(pendingTotal)}</td>
+                <td className="nowrap" data-label="Document">
+                  <DocView
+                    href={`/inventory/print?type=po&id=${p.id}`}
+                    icon="ph-file-text"
+                    label="PO doc"
+                    title={`${p.po_no} · Purchase Order`}
+                  />
+                </td>
                 <td className="nowrap" data-label="Status"><span className={`badge ${cls}`}>{label}</span></td>
                 <td className="r nowrap" data-label="Actions">
                   <POActions
@@ -148,7 +160,7 @@ export default function POTable({
               {/* ── Collapsible Items Table ── */}
               {isOpen && (
                 <tr className="expanded-row-details">
-                  <td colSpan={9} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
+                  <td colSpan={10} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
                     <div
                       style={{
                         margin: '8px 16px 0',
@@ -176,7 +188,8 @@ export default function POTable({
                           <span className="muted">·</span>
                           <span className="muted">{plural(items.length, 'item')}</span>
                           <span className="muted">·</span>
-                          <span className="fw6">Total: SAR {money(totalVal)}</span>
+                          <span className="fw6">Total: {t.cur} {money(totalVal)}{t.tax > 0 && ` (tax ${money(t.tax)})`}</span>
+                          {t.cur !== 'SAR' && <span className="muted">· 1 {t.cur} = {t.fx} SAR · ≈ SAR {money(t.sar)}</span>}
                           <span className="muted">·</span>
                           <span className="muted">Plant: {p.plant_code}</span>
                           {pendingTotal > 0 && (
@@ -218,15 +231,16 @@ export default function POTable({
                               <th>Code</th>
                               <th>UoM</th>
                               <th className="r">Ordered</th>
-                              <th className="r">Rate (SAR)</th>
-                              <th className="r">Amount (SAR)</th>
+                              <th className="r">Rate ({t.cur})</th>
+                              <th className="r">Tax %</th>
+                              <th className="r">Amount ({t.cur})</th>
                               <th className="r">Pending</th>
                             </tr>
                           </thead>
                           <tbody>
                             {items.map((it, idx) => {
                               const pending = Math.max(0, Number(it.pending_qty || 0))
-                              const amount = Number(it.qty || 0) * Number(it.rate || 0)
+                              const amount = Number(it.qty || 0) * Number(it.rate || 0) * (1 + Number(it.tax_pct || 0) / 100)
                               return (
                                 <tr key={it.id || idx}>
                                   <td className="muted text-xs">{idx + 1}</td>
@@ -237,6 +251,7 @@ export default function POTable({
                                   <td>{it.m?.uom || '—'}</td>
                                   <td className="num fw6">{qty(it.qty)}</td>
                                   <td className="num">{money(it.rate)}</td>
+                                  <td className="num">{Number(it.tax_pct) ? `${Number(it.tax_pct)}%` : <span className="muted">0</span>}</td>
                                   <td className="num fw6">{money(amount)}</td>
                                   <td
                                     className={`num${pending > 0 ? ' fw6' : ' muted'}`}
@@ -249,7 +264,7 @@ export default function POTable({
                             })}
                             {items.length === 0 && (
                               <tr>
-                                <td colSpan={8} className="muted text-center" style={{ padding: '16px' }}>
+                                <td colSpan={9} className="muted text-center" style={{ padding: '16px' }}>
                                   No items in this purchase order
                                 </td>
                               </tr>

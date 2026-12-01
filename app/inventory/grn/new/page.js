@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 
-export const metadata = { title: 'Receive Goods' }
+export const metadata = { title: 'New GRN' }
 
 export default async function NewGRNPage({ searchParams }) {
   const sp = await searchParams

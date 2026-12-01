@@ -7,7 +7,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   }
 }
 // Small interactive pieces shared by the server-rendered pages (FMS look & feel).
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from 'react'
+import { Children, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { createPortal, useFormStatus } from 'react-dom'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link, { useLinkStatus } from 'next/link'
@@ -446,7 +446,7 @@ export function DocView({ href, icon, label, title, cls = 'chip-link' }) {
   const [downloading, setDownloading] = useState(false)
   const handleDownload = async (e) => {
     const f = e.currentTarget.closest('dialog')?.querySelector('iframe')
-    const docEl = f?.contentDocument?.querySelector?.('.doc')
+    const docEl = f?.contentDocument?.querySelector?.('.doc, .pplan')
     if (docEl) {
       const docName = (title || label || 'document').replace(/\s+/g, ' ')
       const ok = await askConfirm(`Do you want to download ${docName} as a PDF file?`, { ok: 'Download' })
@@ -617,6 +617,47 @@ export function ClickRow({ href, onOpen, children }) {
 }
 
 // A dialog that is its own URL (?view=…), like the FMS order profile: Esc, backdrop or Close go back to the list.
+const RouteFootCtx = createContext(null)
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+
+// Lets forms inside RouteDialog reliably render their primary action bar in the sticky dialog footer,
+// with an automatic fallback to inline rendering if the footer element is absent or hidden.
+export function useRouteFoot(formRef, enabled = true) {
+  const routeFoot = useContext(RouteFootCtx)
+  const [foot, setFoot] = useState(null)
+  const [fallback, setFallback] = useState(false)
+  const active = Boolean(enabled) && !fallback
+
+  useIsoLayoutEffect(() => {
+    if (!active) {
+      setFoot(null)
+      return
+    }
+    // Its own dialog only: a form in a small Modal opened inside a route dialog keeps its button in the Modal.
+    const d = formRef.current?.closest('dialog')
+    const inRoute = Boolean(d?.classList.contains('route'))
+    const el = inRoute ? (routeFoot?.footEl || d.querySelector('.modal-foot')) : null
+    if (!el) {
+      setFoot(null)
+      return
+    }
+    const unregister = routeFoot ? routeFoot.register() : null
+    el.dataset.portaled = '1'
+    setFoot(el)
+    return () => {
+      delete el.dataset.portaled
+      unregister?.()
+    }
+  }, [active, formRef, routeFoot])
+
+  useEffect(() => {
+    if (!foot || !active) return
+    if (getComputedStyle(foot).display === 'none') setFallback(true)
+  }, [foot, active])
+
+  return active ? foot : null
+}
+
 // Opened from the list, closing steps Back (no duplicate history entry); opened from a link or after an
 // action inside it, closing replaces the URL with the list.
 export function RouteDialog({ title, icon, header, footer, closeHref, onClose, print, children }) {
@@ -626,6 +667,13 @@ export function RouteDialog({ title, icon, header, footer, closeHref, onClose, p
   const [pending, start] = useTransition()
   const [downloading, setDownloading] = useState(false)
   const back = useRef(null)
+  const [footEl, setFootEl] = useState(null)
+  const [portalCount, setPortalCount] = useState(0)
+  const registerFoot = useCallback(() => {
+    setPortalCount((n) => n + 1)
+    return () => setPortalCount((n) => Math.max(0, n - 1))
+  }, [])
+  const footCtx = useMemo(() => ({ footEl, register: registerFoot }), [footEl, registerFoot])
   useBusy(pending)
   useEffect(() => {
     if (!ref.current.open) ref.current.showModal()
@@ -690,8 +738,15 @@ export function RouteDialog({ title, icon, header, footer, closeHref, onClose, p
         </div>
         {header}
       </div>
-      <div className="modal-body">{children}</div>
-      <div className="modal-foot no-print">
+      <RouteFootCtx.Provider value={footCtx}>
+        <div className="modal-body">{children}</div>
+      </RouteFootCtx.Provider>
+      <div
+        ref={setFootEl}
+        className="modal-foot no-print"
+        data-portaled={portalCount > 0 ? '1' : undefined}
+        style={footer ? undefined : portalCount > 0 ? { display: 'flex' } : { display: 'none' }}
+      >
         {footer}
       </div>
     </dialog>
@@ -1134,31 +1189,28 @@ export function DateRange({ from, to, children }) {
   )
 }
 
-// "What is this page for" box. Got it folds it to one link, remembered in this browser per page.
-export function HelpBox({ id, icon, text, steps }) {
-  const [open, setOpen] = useState(true)
-  useEffect(() => {
-    try { if (localStorage.getItem(`help:${id}`) === '0') setOpen(false) } catch {}
-  }, [id])
-  const set = (v) => {
-    setOpen(v)
-    try { localStorage.setItem(`help:${id}`, v ? '1' : '0') } catch {}
-  }
-  if (!open) {
-    return (
-      <button type="button" className="help-link" onClick={() => set(true)}>
-        <i className="ph ph-question" />How this page works
-      </button>
-    )
-  }
+export function FilterSelect({ children, onChange, name, value, defaultValue = '', className = '', placeholder }) {
+  const ref = useRef(null)
+  const opts = Children.toArray(children)
+    .filter((c) => c?.type === 'option')
+    .map((c) => ({
+      value: String(c.props.value ?? c.props.children ?? ''),
+      label: String(c.props.children ?? c.props.value ?? ''),
+    }))
   return (
-    <div className="page-help">
-      <i className={`ph ${icon} page-help-ic`} aria-hidden="true" />
-      <div className="page-help-txt">
-        <p>{text}</p>
-        {steps && <ol>{steps.map((s) => <li key={s}>{s}</li>)}</ol>}
-      </div>
-      <button type="button" className="btn btn-ghost btn-sm page-help-x" onClick={() => set(false)}>Got it</button>
-    </div>
+    <span ref={ref} className={`flt-cb ${className}`}>
+      <Combobox
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        options={opts}
+        placeholder={placeholder || opts[0]?.label || 'Select…'}
+        onChange={(v, opt) => {
+          onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } }, opt)
+          setTimeout(() => ref.current?.closest('form')?.requestSubmit(), 0)
+        }}
+      />
+    </span>
   )
 }
+

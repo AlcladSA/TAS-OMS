@@ -7,13 +7,16 @@ import { totals } from '@/lib/tas'
 // until an admin saves anything (updateTag('masters') in app/admin/actions.js).
 const masters = unstable_cache(async () => {
   // Every customer, past Supabase's 1,000-row page (fetchAll); the form shows all their columns.
-  const [customers, { data: options }, { data: salespersons }] = await Promise.all([
+  const [customers, { data: options }, { data: salespersons }, fgs] = await Promise.all([
     fetchAll(() => db().from('customers').select('*').order('name').order('id')),
     db().rpc('item_options'),
     db().from('profiles').select('id, full_name').in('role', ['sales', 'admin']).eq('active', true).order('full_name'),
+    // Finished goods for the line picker ([] before migrate-017).
+    // shortcut: cached with the masters, so an FG first made by a customised line shows here after the next admin save; add the 'fg' tag to fg_item_for callers if that matters.
+    fetchAll(() => db().from('fg_items').select('id, code, brand, grade, color_code, color_name, core, skin, width, length, thickness, b_grade').order('code')).catch(() => []),
   ])
-  return { customers: customers || [], options: options || {}, salespersons: salespersons || [] }
-}, ['quote-masters'], { tags: ['masters'] })
+  return { customers: customers || [], options: options || {}, salespersons: salespersons || [], fgs: fgs || [] }
+}, ['quote-masters-fg'], { tags: ['masters'] })
 
 // Everything the quotation form needs, for New Quotation and the admin Edit order page.
 // skipOrder: the order being edited, left out of its customer's open-orders total.
@@ -23,7 +26,7 @@ export async function quoteFormData(me, skipOrder) {
   const [m, s, b] = await Promise.all([masters(), getSettings(), batchQueues()])
   // Sales users see the customers assigned to them plus unassigned ones.
   const customers = me.role === 'sales' ? m.customers.filter((c) => !c.salesperson_id || c.salesperson_id === me.id) : m.customers
-  const { options, salespersons } = m
+  const { options, salespersons, fgs } = m
 
   // Credit: what each customer with a limit already has in open (active) orders.
   const limited = (customers || []).filter((c) => c.credit_limit != null).map((c) => c.id)
@@ -38,6 +41,7 @@ export async function quoteFormData(me, skipOrder) {
   return {
     customers: customers || [],
     options: options || {},
+    fgs: fgs || [],
     salespersons: me.role === 'sales' ? null : salespersons || [],
     exposure,
     vatRate: Number(s.vat_pct) / 100,

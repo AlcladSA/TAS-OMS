@@ -3,12 +3,14 @@ import { PO_STATUS, day, dmy, money, qty } from '@/lib/tas'
 import { Modal, ModalFoot, PrintButton, RouteDialog, Submit } from '../../ui'
 import { approvePO, closePO, rejectPO } from '../actions'
 import Slip from '../Slip'
+import { poTotals } from './poMoney'
+import { CloseReason } from './POActions'
 
 export default function PODialog({ po, s, me, back, closeHref }) {
   if (!po) return null
   po.items.sort((a, b) => a.line_no - b.line_no)
   const [label, cls] = PO_STATUS[po.status]
-  const total = po.items.reduce((n, i) => n + i.qty * i.rate, 0)
+  const t = poTotals(po) // currency and tax: migrate-029
 
   const reasonModal = (action, title, btn, cls2) => (
     <Modal
@@ -23,10 +25,12 @@ export default function PODialog({ po, s, me, back, closeHref }) {
         <input type="hidden" name="id" value={po.id} />
         <input type="hidden" name="back" value={back} />
         <div className="modal-body">
-          <div className="fg">
-            <label htmlFor={`r-${po.id}-${cls2}`}>Reason <span className="req">*</span></label>
-            <textarea id={`r-${po.id}-${cls2}`} name="reason" rows={3} required />
-          </div>
+          {action === closePO ? <CloseReason id={`r-${po.id}-close`} /> : (
+            <div className="fg">
+              <label htmlFor={`r-${po.id}-${cls2}`}>Reason <span className="req">*</span></label>
+              <textarea id={`r-${po.id}-${cls2}`} name="reason" rows={3} required />
+            </div>
+          )}
         </div>
         <ModalFoot label={btn} icon="ph-check" cls={cls2} />
       </form>
@@ -50,7 +54,7 @@ export default function PODialog({ po, s, me, back, closeHref }) {
         <>
           {reasonModal(closePO, `Close ${po.po_no}?`, 'Close PO', 'btn-ghost')}
           <Link prefetch={false} href={`/inventory/po?receive=${po.id}`} className="btn btn-primary">
-            <i className="ph ph-truck" />Receive goods
+            <i className="ph ph-truck" />GRN
           </Link>
         </>
       )}
@@ -86,9 +90,14 @@ export default function PODialog({ po, s, me, back, closeHref }) {
           ['VENDOR', [po.vendor_name, po.vendor?.address, po.vendor?.vat_no && `VAT NO:- ${po.vendor.vat_no}`, po.vendor?.mobile && `CONTACT:- ${po.vendor.mobile}`]],
           ['DELIVER TO', [po.plant?.name || po.plant_code, po.plant?.address]],
         ]}
-        heads={['MATERIAL', 'CODE', 'QTY', 'UOM', 'RATE (SAR)', 'AMOUNT (SAR)']}
-        rows={po.items.map((i) => [i.m.name, i.m.code, qty(i.qty), i.m.uom, money(i.rate), money(i.qty * i.rate)])}
-        foot={['TOTAL (EXCL. VAT)', '', '', '', '', money(total)]}
+        heads={['MATERIAL', 'CODE', 'QTY', 'UOM', `RATE (${t.cur})`, 'VAT %', `AMOUNT (${t.cur})`]}
+        rows={po.items.map((i) => [i.m.name, i.m.code, qty(i.qty), i.m.uom, money(i.rate), `${Number(i.tax_pct) || 0}%`, money(i.qty * i.rate)])}
+        foot={[
+          ['SUBTOTAL', '', '', '', '', '', money(t.sub)],
+          ['VAT', '', '', '', '', '', money(t.tax)],
+          [`TOTAL (${t.cur})`, '', '', '', '', '', money(t.total)],
+          ...(t.cur !== 'SAR' ? [[`IN SAR (1 ${t.cur} = ${t.fx} SAR)`, '', '', '', '', '', money(t.sar)]] : []),
+        ]}
         notes={po.notes}
         signs={['Prepared By', `Approved By${po.status !== 'PENDING' && po.status !== 'REJECTED' && po.action_by ? ` (${po.action_by})` : ''}`]}
       />

@@ -1,6 +1,6 @@
 'use server'
 import { revalidatePath, updateTag } from 'next/cache'
-import { db, go as redirectTo, logEvent, requireRole } from '@/lib/server'
+import { db, go as redirectTo, logEvent, nextCustomerCode, requireRole } from '@/lib/server'
 import { parseCSV } from '@/lib/csv'
 import { DEFAULTS, getSettings } from '@/lib/settings'
 import { ITEM_LISTS, MASTERS, MATERIAL_CATEGORIES, ROLES, STORE_TYPES } from '@/lib/tas'
@@ -96,9 +96,21 @@ export async function saveMaster(fd) {
   }
   if (table === 'customers') row.salesperson_id = str(fd, 'salesperson_id') || null
   const id = str(fd, 'id')
-  const { error } = id ? await db().from(table).update(row).eq('id', id) : await db().from(table).insert(row)
+  const autoCust = !id && table === 'customers' && (!row.code || row.code === str(fd, 'auto_code'))
+  let error = null
+  if (id) {
+    ;({ error } = await db().from(table).update(row).eq('id', id))
+  } else if (autoCust) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      row.code = await nextCustomerCode()
+      ;({ error } = await db().from(table).insert(row))
+      if (!error || error.code !== '23505' || /name/.test(error.message)) break
+    }
+  } else {
+    ;({ error } = await db().from(table).insert(row))
+  }
   if (error) go(back(fd, table), 'error', masterError(error))
-  go(back(fd, table), 'ok', `${cfg.title.slice(0, -1)} saved.`)
+  go(back(fd, table), 'ok', `${cfg.title.slice(0, -1)} ${autoCust && row.code ? `(${row.code}) ` : ''}saved.`)
 }
 
 // Duplicate code / name, or a row other records still point at, in words.
@@ -138,6 +150,8 @@ export async function saveSettings(fd) {
     fg_link: fd.get('fg_link') === 'on',
     fg_store: str(fd, 'fg_store'),
     fg_auto_reserve: fd.get('fg_auto_reserve') === 'on',
+    payment_accounts: lines('payment_accounts'),
+    default_payment_account: str(fd, 'default_payment_account'),
     letterhead_v: cur.letterhead_v,
   }
   if (!data.company.NAME) go(P, 'error', 'Enter the company name.')

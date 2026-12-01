@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { db, requireRole } from '@/lib/server'
+import { db, nextCustomerCode, requireRole } from '@/lib/server'
 import { MASTERS } from '@/lib/tas'
 import { importMaster, saveMaster } from '../actions'
 import { FileDrop, LinkBusy, Modal, ModalFoot } from '../../ui'
@@ -32,17 +32,18 @@ export default async function Master({ params, searchParams }) {
   let q = kind(db().from(master).select(isCust ? '*, sp:profiles(full_name)' : '*', { count: 'exact' })).order(sort).order('id').range(0, PAGE - 1)
   if (term) q = q.ilike(cfg.search, `%${term}%`)
   const refs = Object.entries(cfg.refs || {})
-  const [{ data: rows, count }, other, { data: people }, ...refRows] = await Promise.all([
+  const [{ data: rows, count }, other, { data: people }, autoCode, ...refRows] = await Promise.all([
     q,
     isStores && kind(db().from(master).select('id', { count: 'exact', head: true }), !lines), // the other tab's count
     isCust ? db().from('profiles').select('id, full_name').in('role', ['sales', 'admin']).eq('active', true).order('full_name') : { data: [] },
+    isCust ? nextCustomerCode() : null,
     ...refs.map(([, table]) => db().from(table).select('code').order('code')),
   ])
   const lists = Object.fromEntries(refs.map(([col], i) => [col, (refRows[i].data || []).map((r) => r.code)]))
   const link = (p, s = sort) => `/admin/${master}?${new URLSearchParams({ ...(lines && { kind: 'lines' }), ...(p && { page: p }), ...(term && { q: term }), ...(s !== 'id' && { sort: s }) })}`
   const sorts = Object.fromEntries(['code', 'name'].map((c) => [c, { href: link(0, c), dir: sort === c ? 'ascending' : 'none' }]))
   const here = link(page)
-  const form = { cols: cfg.cols, listCols: cfg.listCols, required: cfg.required, numbers: cfg.numbers, options: cfg.options, defaults: lines ? { ...cfg.defaults, type: 'WIP' } : cfg.defaults, labels: cfg.labels }
+  const form = { cols: cfg.cols, listCols: cfg.listCols, required: cfg.required, numbers: cfg.numbers, options: cfg.options, defaults: lines ? { ...cfg.defaults, type: 'WIP' } : cfg.defaults, labels: cfg.labels, autoCode }
   // Only what the table and its dialogs show goes to the browser.
   const pick = (r) => ({
     ...Object.fromEntries(['id', ...cfg.cols, ...(isCust ? ['salesperson_id'] : [])].map((c) => [c, r[c] ?? null])),
@@ -85,7 +86,7 @@ export default async function Master({ params, searchParams }) {
               <ModalFoot label={`Add ${one}`} icon="ph-plus" />
             </form>
           </Modal>
-          <Modal title={`Bulk Upload / Update ${cfg.title}`} icon="ph-upload-simple" label="Bulk Upload / Update" btnIcon="ph-upload-simple" btnClass="btn btn-ghost btn-sm">
+          <Modal title={`Bulk Upload / Update ${cfg.title}`} icon="ph-upload-simple" label="Bulk upload" ariaLabel="Bulk upload or update" btnIcon="ph-upload-simple" btnClass="btn btn-ghost btn-sm ic-only">
             <form action={importMaster}>
               <input type="hidden" name="table" value={master} />
               <div className="modal-body">
@@ -112,7 +113,7 @@ export default async function Master({ params, searchParams }) {
               <ModalFoot label="Upload & Update" icon="ph-upload-simple" />
             </form>
           </Modal>
-          <a className="btn btn-ghost btn-sm" href={`/admin/export/${master}`} title={`Download all ${cfg.title.toLowerCase()} as CSV`}><i className="ph ph-download-simple" />Export CSV</a>
+          <a className="btn btn-ghost btn-sm ic-only" href={`/admin/export/${master}`} title={`Download all ${cfg.title.toLowerCase()} as CSV`} aria-label={`Download all ${cfg.title.toLowerCase()} as CSV`}><i className="ph ph-download-simple" /><span>Export CSV</span></a>
         </div>
       </div>
       <div className="tbl-wrap">

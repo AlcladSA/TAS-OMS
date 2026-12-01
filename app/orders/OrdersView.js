@@ -21,6 +21,8 @@ export default function OrdersView({
   term,
   sortHrefs = {},
   SORTS,
+  accounts = [],
+  defaultAccount = '',
 }) {
   const [activeOrder, setActiveOrder] = useState(initialView || null)
   const [history, setHistory] = useState(initialHistory || null)
@@ -170,7 +172,9 @@ export default function OrdersView({
                 </div>
               </th>
               <SortTh label="Customer" up="customer" down="customer_desc" cls="c-cust" />
+              <th className="c-items">Items</th>
               <th className="c-st">Status</th>
+              <th className="r c-prog">Progress</th>
               <th className="r c-tot">Total (SAR)</th>
               <th className="c-docs">Documents</th>
               <th className="c-date">Date</th>
@@ -180,7 +184,12 @@ export default function OrdersView({
           </thead>
           <tbody>
             {optimisticRows?.map((o) => {
-              const pcs = (o.items || []).reduce((n, it) => n + Number(it.qty || 0), 0)
+              const items = o.items || []
+              const pcs = items.reduce((n, it) => n + Number(it.qty || 0), 0)
+              const shipped = items.reduce((n, it) => n + Number(it.dispatched_qty || 0), 0)
+              const ready = items.reduce((n, it) => n + Number(it.ready_qty || 0), 0)
+              const m2 = items.reduce((n, it) => n + (Number(it.m2) || 0), 0)
+              const colors = [...new Set(items.map((it) => it.color_name || it.color_code).filter(Boolean))]
               const bs = o.batches || []
               const d = actionData(o)
               const isOpen = expanded.has(o.id)
@@ -225,6 +234,27 @@ export default function OrdersView({
                       </div>
                     </td>
                     <td className="c-cust"><CustName name={o.customer_name} className="cust-name" /></td>
+                    <td className="c-items">
+                      {!items.length ? (
+                        <span className="muted">—</span>
+                      ) : items.length === 1 ? (
+                        <>
+                          <span className="fw6">{items[0].color_name || describe(items[0]) || items[0].description || '1 item'}</span>
+                          <span className="cell-sub">
+                            {[items[0].grade, items[0].core, items[0].thickness && `${Number(items[0].thickness)} mm`].filter(Boolean).join(' · ') || '1 item'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="fw6">{plural(items.length, 'item')}</span>
+                          {colors.length > 0 && (
+                            <span className="cell-sub">
+                              {colors.slice(0, 2).join(', ')}{colors.length > 2 ? ` +${colors.length - 2}` : ''}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </td>
                     <td className="nowrap c-st">
                       {o.status === 'APPROVED' && DISPATCH[o.dispatch_status]
                         ? <span className={`badge ${DISPATCH[o.dispatch_status][1]}`}>{DISPATCH[o.dispatch_status][0]}</span>
@@ -237,20 +267,37 @@ export default function OrdersView({
                         return <span className={`cell-sub${due > 0 ? ' fw6' : ''}`}>{due > 0 ? `SAR ${money(due)} due` : 'Paid in full'}</span>
                       })()}
                     </td>
-                    <td className="num c-tot"><span className="fw6">{money(totals(o.items, o.transport, o.vat_rate).total)}</span><span className="cell-sub">{int(pcs)} PCS</span></td>
+                    <td className="num nowrap c-prog">
+                      <span className="fw6">{int(shipped)}</span> / {int(pcs)} pcs
+                      <span className="cell-sub">
+                        {ready > 0 && shipped < pcs ? (
+                          <span style={{ color: 'var(--teal-fg)', fontWeight: 600 }}>{int(ready)} ready</span>
+                        ) : pcs > 0 && shipped >= pcs ? (
+                          '100% shipped'
+                        ) : shipped > 0 ? (
+                          `${Math.round((shipped / pcs) * 100)}% shipped`
+                        ) : (
+                          'Not shipped'
+                        )}
+                      </span>
+                    </td>
+                    <td className="num c-tot">
+                      <span className="fw6">{money(totals(o.items, o.transport, o.vat_rate).total)}</span>
+                      <span className="cell-sub">{int(pcs)} PCS{m2 > 0 ? ` · ${money(m2)} M2` : ''}</span>
+                    </td>
                     <td className="c-docs">
                       <DocsMenu o={d} />
                       <span className="cell-sub doc-ref">{bs.length === 1 ? bs[0].do_no : bs.length ? plural(bs.length, 'DO') : o.doc_no || 'Quote only'}</span>
                     </td>
                     <td className="nowrap muted c-date">{day(o.quote_date)}</td>
                     <td className="c-sp">{o.salesperson_name}</td>
-                    <td className="nowrap c-act"><div className="row-acts"><OrderActions o={d} me={{ role: me.role }} back={listHref} sm onAction={handleAction} /></div></td>
+                    <td className="nowrap c-act"><div className="row-acts"><OrderActions o={d} me={{ role: me.role }} back={listHref} sm accounts={accounts} defaultAccount={defaultAccount} onAction={handleAction} /></div></td>
                   </tr>
 
                   {/* ── Collapsible Items Table ── */}
                   {isOpen && (
                     <tr className="expanded-row-details">
-                      <td colSpan={8} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
+                      <td colSpan={10} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
                         <div
                           style={{
                             margin: '8px 16px 0',
@@ -392,6 +439,8 @@ export default function OrdersView({
           openBatchPi={openBatchPi}
           onClose={closeOrder}
           historyLoading={historyLoading}
+          accounts={accounts}
+          defaultAccount={defaultAccount}
         />
       )}
     </>

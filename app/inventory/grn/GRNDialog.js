@@ -4,11 +4,46 @@ import { PrintButton, RouteDialog } from '../../ui'
 import { qcGRN } from '../actions'
 import ActionForm from '../ActionForm'
 import Slip from '../Slip'
+import GrnQcForm from './GrnQcForm'
+import { isBad, minMaxOf, resultText, shown } from './qc'
 
-export default function GRNDialog({ grn, s, me, closeHref }) {
+// checks: inspection-format checks (migrate-030 / 031), null before 031 runs (then the simple QC form shows);
+// batches: this GRN's batch rows once checked; forms: inspection formats by code; prev: earlier batches per material.
+export default function GRNDialog({ grn, s, me, closeHref, checks = null, batches = [], forms = {}, prev = {} }) {
   if (!grn) return null
   grn.items?.sort((a, b) => a.id - b.id)
   const qc = grn.status === 'DONE'
+  const byItem = {}
+  for (const b of batches) (byItem[b.grn_item_id] ??= []).push(b)
+  const itemOf = Object.fromEntries(grn.items.map((i) => [i.id, i]))
+  const checksOf = (i) => (checks || []).filter((c) => c.form === i?.m?.qc_form)
+
+  // One incoming inspection report per batch, laid out like the company's format (TAS/ACP/QC/FM/01..08).
+  const reports = batches.map((b) => {
+    const i = itemOf[b.grn_item_id]
+    const form = forms[i?.m?.qc_form]
+    if (!form) return null
+    return (
+      <div key={b.id} className="qc-report">
+        <Slip
+          s={s} fno={form.doc_no || form.code} title={form.title}
+          meta={[['DATE OF RECEIVING', dmy(grn.grn_date)], ['REPORT DATE', grn.qc_at ? dmy(grn.qc_at) : ''], ['BATCH NUMBER', b.batch_no], ['RECEIVED QTY', `${qty(b.qty)} ${i?.m?.uom || ''}`]]}
+          party={[
+            ['VENDOR', [grn.po?.vendor_name, `Vendor DO / Invoice No.: ${grn.invoice_no || '—'}`, b.supplier_batch && `Supplier batch: ${b.supplier_batch}`]],
+            ['MATERIAL', [i?.m?.name, i?.m?.code, `${grn.grn_no} · ${grn.po?.po_no || ''}`, form.issue]],
+          ]}
+          heads={['TESTING PROPERTIES', 'METHOD', 'UNIT', 'MIN. RANGE', 'MAX. RANGE', 'TEST RESULTS', 'REMARKS']}
+          rows={checksOf(i).map((c) => {
+            const [lo, hi] = minMaxOf(c, i?.m)
+            const v = b.results?.[c.code]
+            return [c.name, c.method || '', c.unit || '', lo === '' && hi === '' ? c.spec || '' : lo, hi, shown(c, v), isBad(c, i?.m, v) ? 'Out of spec' : '']
+          })}
+          notes={b.rejected_qty > 0 ? `Rejected ${qty(b.rejected_qty)} ${i?.m?.uom || ''}: ${b.reason || ''}. Accepted ${qty(b.qty - b.rejected_qty)}.` : 'Accepted in full.'}
+          signs={[`Tested By${grn.qc_by ? ` (${grn.qc_by})` : ''}`, 'Approved By']}
+        />
+      </div>
+    )
+  }).filter(Boolean)
 
   const footer = (
     <>
@@ -36,8 +71,15 @@ export default function GRNDialog({ grn, s, me, closeHref }) {
         ['RECEIVED FROM', [grn.po?.vendor_name, grn.po?.vendor?.address, grn.po?.vendor?.vat_no && `VAT NO:- ${grn.po.vendor.vat_no}`]],
         ['RECEIVED INTO', [grn.store?.name, `Plant ${grn.store?.plant_code}`, `Received by ${grn.by_name}`]],
       ]}
-      heads={['MATERIAL', 'CODE', 'UOM', 'RECEIVED', 'ACCEPTED', 'REJECTED']}
-      rows={grn.items.map((i) => [
+      heads={batches.length ? ['MATERIAL', 'BATCH NO', 'SUPPLIER BATCH', 'UOM', 'RECEIVED', 'ACCEPTED', 'REJECTED'] : ['MATERIAL', 'CODE', 'UOM', 'RECEIVED', 'ACCEPTED', 'REJECTED']}
+      rows={batches.length ? batches.map((b) => {
+        const i = itemOf[b.grn_item_id]
+        const res = resultText(checksOf(i), b.results)
+        return [
+          [i?.m?.name, res, b.reason && `Rejected: ${b.reason}`].filter(Boolean).join(' · '),
+          b.batch_no, b.supplier_batch || '—', i?.m?.uom, qty(b.qty), qty(b.qty - b.rejected_qty), qty(b.rejected_qty),
+        ]
+      }) : grn.items.map((i) => [
         i.qc_remarks ? `${i.m?.name} (${i.qc_remarks})` : i.m?.name,
         i.m?.code,
         i.m?.uom,
@@ -67,12 +109,9 @@ export default function GRNDialog({ grn, s, me, closeHref }) {
       closeHref={closeHref}
     >
       <div className="no-print">
-        {/* ── Receipt Details Summary ── */}
+        {/* ── Receipt Details: one compact strip ── */}
         <div className="card mb-16">
-          <div className="tbl-top">
-            <h2 className="tbl-ttl"><i className="ph ph-info" />Receipt Details</h2>
-          </div>
-          <div className="fgrid-4" style={{ padding: '0 16px 16px' }}>
+          <div className="grn-facts">
             <div>
               <span className="muted text-xs">Receipt Date</span>
               <div className="fw6">{day(grn.grn_date)}</div>
@@ -87,7 +126,7 @@ export default function GRNDialog({ grn, s, me, closeHref }) {
                 ) : '—'}
               </div>
             </div>
-            <div>
+            <div className="grn-facts-wide">
               <span className="muted text-xs">Vendor</span>
               <div className="fw6">{grn.po?.vendor_name || '—'}</div>
             </div>
@@ -120,12 +159,18 @@ export default function GRNDialog({ grn, s, me, closeHref }) {
           )}
         </div>
 
-        {/* ── Inspection Form: only when waiting to be checked ── */}
-        {!qc && (
+        {/* ── Inspection Form: batch rows + checklist (migrate-030); the simple form until it runs ── */}
+        {!qc && checks && (
+          <GrnQcForm action={qcGRN} grnId={grn.id} storeName={grn.store?.name} items={grn.items} checks={checks} forms={forms} prev={prev} />
+        )}
+        {!qc && !checks && (
+          <div className="banner warn mb-16"><i className="ph ph-warning" /><span>Run <b>migrate-030.sql</b> and <b>migrate-031.sql</b> in Supabase to check goods with the incoming inspection formats and assign batches.</span></div>
+        )}
+        {!qc && !checks && (
           <ActionForm
             action={qcGRN}
             className="card"
-            submit={{ label: 'Save check — put into stock', icon: 'ph-seal-check', cls: 'btn btn-success' }}
+            submit={{ label: 'Save check', icon: 'ph-seal-check', cls: 'btn btn-success' }}
           >
             <input type="hidden" name="id" value={grn.id} />
             <div className="tbl-top">
@@ -227,6 +272,50 @@ export default function GRNDialog({ grn, s, me, closeHref }) {
           </div>
         )}
 
+        {/* ── Batches with their check results (migrate-030) ── */}
+        {qc && batches.length > 0 && (
+          <div className="card mt-16">
+            <div className="tbl-top">
+              <h2 className="tbl-ttl"><i className="ph ph-barcode" />Batches <span className="badge b-none">{batches.length}</span></h2>
+            </div>
+            <div className="tbl-wrap">
+              <table className="tbl">
+                <thead>
+                  <tr><th>Batch no</th><th>Material</th><th>Supplier batch</th><th className="r">Qty</th><th className="r">Rejected</th><th>Checks</th><th>Reason</th></tr>
+                </thead>
+                <tbody>
+                  {batches.map((b) => {
+                    const i = itemOf[b.grn_item_id]
+                    const cs = checksOf(i).filter((c) => b.results?.[c.code] != null && b.results[c.code] !== '')
+                    return (
+                      <tr key={b.id}>
+                        <td className="fw6 nowrap" data-label="Batch no">{b.batch_no}</td>
+                        <td data-label="Material"><span className="mat-name">{i?.m?.name}</span><span className="mat-sub">{i?.m?.code}</span></td>
+                        <td data-label="Supplier batch">{b.supplier_batch || <span className="muted">—</span>}</td>
+                        <td className="num" data-label="Qty">{qty(b.qty)} <span className="muted text-xs">{i?.m?.uom}</span></td>
+                        <td className={`num${b.rejected_qty > 0 ? ' red fw6' : ' muted'}`} data-label="Rejected">{qty(b.rejected_qty)}</td>
+                        <td className="text-sm" data-label="Checks">
+                          {cs.length ? cs.map((c, n) => {
+                            const v = b.results[c.code]
+                            const bad = isBad(c, i?.m, v)
+                            return (
+                              <span key={c.code} className={bad ? 'red fw6' : undefined}>
+                                {n > 0 && <span className="muted"> · </span>}
+                                {c.name} {shown(c, v)}
+                              </span>
+                            )
+                          }) : <span className="muted">—</span>}
+                        </td>
+                        <td data-label="Reason">{b.reason || <span className="muted">—</span>}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* ── Document Preview (folded disclosure) ── */}
         <details className="disclosure mt-16">
           <summary className="btn btn-ghost btn-sm d-iflex ai-c gap-8">
@@ -235,6 +324,7 @@ export default function GRNDialog({ grn, s, me, closeHref }) {
           </summary>
           <div className="mt-14">
             {slip}
+            {reports}
           </div>
         </details>
       </div>
@@ -242,6 +332,7 @@ export default function GRNDialog({ grn, s, me, closeHref }) {
       {/* ── Printable Slip: visible only when printed ── */}
       <div className="print-only">
         {slip}
+        {reports}
       </div>
     </RouteDialog>
   )

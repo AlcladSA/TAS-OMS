@@ -102,7 +102,7 @@ function nextStep(o) {
   return ['info', 'ph-arrow-right', <>Next: {todo.map((t, i) => <span key={i}>{i ? (i === todo.length - 1 ? ' and ' : ', ') : ''}{t}</span>)}.</>]
 }
 
-export default function OrderDialog({ o, history, me, back, closeHref, openBatchPi, onClose, historyLoading }) {
+export default function OrderDialog({ o, history, me, back, closeHref, openBatchPi, onClose, historyLoading, accounts = [], defaultAccount = '' }) {
   const t = totals(o.items, o.transport, o.vat_rate)
   const approved = o.status === 'APPROVED'
   const open = dispatchOpen(o)
@@ -186,7 +186,7 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
   // The action buttons are client components: they get only the data their dialogs read (actionData).
   const act = actionData(o)
   const actBatch = Object.fromEntries(act.batches.map((x) => [x.id, x]))
-  const actions = <OrderActions o={act} me={{ role: me.role }} back={back} openBatchPi={openBatchPi} inDialog />
+  const actions = <OrderActions o={act} me={{ role: me.role }} back={back} openBatchPi={openBatchPi} accounts={accounts} defaultAccount={defaultAccount} inDialog />
 
   return (
     <RouteDialog
@@ -274,7 +274,8 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
                           {isDispatched ? 'Dispatched' : Number(it.dispatched_qty) > 0 ? 'Partial' : Number(it.ready_qty) > 0 ? 'Ready' : 'Not yet'}
                         </span>
                         {editPlant && !isDispatched && balance - readyOf(it) > 0 && (
-                          <MarkReadyModal lines={[it]} back={back} label={readyOf(it) > 0 ? '+ Ready' : 'Ready'} btnClass="btn btn-ghost btn-sm" />
+                          <MarkReadyModal lines={[it]} back={back} label={readyOf(it) > 0 ? 'Add ready' : 'Ready'} ariaLabel={readyOf(it) > 0 ? 'Add ready' : 'Mark ready'}
+                            icon={readyOf(it) > 0 ? 'ph-plus' : 'ph-check-circle'} btnClass={`btn btn-ghost btn-sm${readyOf(it) > 0 ? ' ic-only' : ''}`} />
                         )}
                       </div>
                     </td>
@@ -328,7 +329,7 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
                           <PiAction o={act} batch={actBatch[b.id]} back={back} autoOpen={String(openBatchPi) === String(b.id)} />
                         )}
                         {approved && b.pi_no && !b.tax_invoice_path && can(me, 'accounts') && (
-                          <TaxAction o={act} b={actBatch[b.id]} back={back} label="Upload Invoice" />
+                          <TaxAction o={act} b={actBatch[b.id]} back={back} label="Invoice" />
                         )}
                       </div>
                       {b.pi_no && <div className="muted text-sm"><span className="doc-ref">{b.pi_no}</span> · {day(b.pi_date)}</div>}
@@ -341,7 +342,7 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
                           <>
                             <div className="row-acts wrap">
                               <span className={`badge ${PAY_BADGE[ps.state][1]}`}>{ps.state === 'PAID' && <i className="ph ph-check" />}{PAY_BADGE[ps.state][0]}</span>
-                              {approved && ps.state !== 'PAID' && can(me, 'accounts') && <PaymentAction o={act} b={actBatch[b.id]} back={back} />}
+                              {approved && ps.state !== 'PAID' && can(me, 'accounts') && <PaymentAction o={act} b={actBatch[b.id]} accounts={accounts} defaultAccount={defaultAccount} back={back} />}
                             </div>
                             <div className="muted text-sm">
                               SAR {money(ps.paid)} of {money(ps.total)}{ps.state === 'PARTIAL' && <> · <b>{money(ps.due)} due</b></>}

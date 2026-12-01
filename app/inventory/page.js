@@ -1,22 +1,30 @@
 import Link from 'next/link'
-import { requireRole } from '@/lib/server'
+import { db, fetchAll, requireRole } from '@/lib/server'
 import { invMasters, isLow, stockReport, storeLabel } from '@/lib/inventory'
-import { day, qty, today } from '@/lib/tas'
-import { Combobox, DateRange, FileDrop, IntentLink, LinkBusy, Modal, ModalFoot } from '../ui'
+import { day, plural, qty, today } from '@/lib/tas'
+import { Combobox, DateRange, FileDrop, FilterSelect, IntentLink, LinkBusy, Modal, ModalFoot } from '../ui'
 import { importOpening, postAdjustment } from './actions'
 import LinesForm from './LinesForm'
 import InvTabs from './InvTabs'
+import StockRow from './StockRow'
 
 export const metadata = { title: 'RM & FG IMS' }
 
 // Stock per store and material for a period: opening, in, out, closing. Red = below the material's min level.
 export default async function Stock({ searchParams }) {
   const sp = await searchParams
-  const [, { missing, plants, stores, materials }, { rows, p, error, totalCount, lowCount }] = await Promise.all([
+  const [, { missing, plants, stores, materials }, { rows, p, error, totalCount, lowCount }, batchRows, grnBatches] = await Promise.all([
     requireRole('manager'),
     invMasters(),
     stockReport(sp),
+    // Batch-wise stock (migrate-032): what is left per store + material + batch, oldest first; [] before it runs.
+    fetchAll(() => db().from('batch_stock').select('*').order('first_id')).catch(() => []),
+    fetchAll(() => db().from('grn_batches').select('batch_no, supplier_batch, gi:grn_items!inner(material_id, g:grns(id, grn_no))')).catch(() => []),
   ])
+  const batchesOf = {}
+  for (const b of batchRows) (batchesOf[`${b.store_id}-${b.material_id}`] ??= []).push(b)
+  const lotOf = {}
+  for (const g of grnBatches) lotOf[`${g.gi.material_id}|${g.batch_no}`] ??= { lot: g.supplier_batch, grn: g.gi.g }
 
   const rmStores = stores.filter((s) => s.type !== 'FG')
 
@@ -47,11 +55,38 @@ export default async function Stock({ searchParams }) {
       )}
 
       <div className="card">
-        {/* Unified Card Header Toolbar */}
+        {/* One toolbar row: filters on the left; row count, More menu and the stock actions on the right */}
         <div className="tbl-top">
-          {/* Integrated Filter Controls */}
-          <form action="/inventory" method="GET" className="tbl-filters">
+          <form action="/inventory" method="GET" className="tbl-filters" style={{ marginLeft: 0 }}>
             {p.low && <input type="hidden" name="low" value="1" />}
+
+            <div className="sw">
+              <i className="ph ph-magnifying-glass" />
+              <input
+                key={String(p.q || '')}
+                className="tsearch"
+                name="q"
+                defaultValue={p.q}
+                placeholder="Material code or name…"
+                aria-label="Search materials"
+              />
+            </div>
+
+            <FilterSelect key={String(p.store || '')} name="store" defaultValue={p.store} className="flt-sel" aria-label="Filter by store">
+              <option value="">All stores</option>
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>{storeLabel(s)}</option>
+              ))}
+            </FilterSelect>
+
+            {plants.length > 1 && (
+              <FilterSelect key={String(p.plant || '')} name="plant" defaultValue={p.plant} className="flt-sel" aria-label="Filter by plant">
+                <option value="">All plants</option>
+                {plants.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+              </FilterSelect>
+            )}
+
+            <DateRange from={p.from} to={p.to} />
 
             {/* Below-minimum toggle: on shows only low stock, off shows all */}
             <IntentLink
@@ -61,56 +96,38 @@ export default async function Stock({ searchParams }) {
             >
               <LinkBusy />
               <i className="ph ph-warning" style={{ color: !p.low && (lowCount ?? 0) > 0 ? 'var(--red)' : undefined }} />
-              Below minimum
+              Below min
               {(lowCount ?? 0) > 0 && (
                 <span className={`badge ${!p.low ? 'b-bad' : 'b-none'}`}>{lowCount}</span>
               )}
             </IntentLink>
 
-            {/* Store Select */}
-            <select name="store" defaultValue={p.store} className="flt-sel" aria-label="Filter by store">
-              <option value="">All stores</option>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>{storeLabel(s)}</option>
-              ))}
-            </select>
-
-            {/* Material Search Input */}
-            <div className="sw">
-              <i className="ph ph-magnifying-glass" />
-              <input
-                className="tsearch"
-                name="q"
-                defaultValue={p.q}
-                placeholder="Material code or name…"
-                aria-label="Search materials"
-              />
-            </div>
-
-            <DateRange from={p.from} to={p.to}>
-              <label className="dr-extra">Plant
-                <select name="plant" defaultValue={p.plant} className="flt-sel">
-                  <option value="">All plants</option>
-                  {plants.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
-                </select>
-              </label>
-            </DateRange>
-
-            {/* Export CSV */}
-            <a className="btn btn-ghost btn-sm" href={`/inventory/export?${p.qs}`} title="Download CSV">
-              <i className="ph ph-download-simple" />Export
-            </a>
-            <Link prefetch={false} href={`/production/reports?tab=consumption&from=${p.from}&to=${p.to}`} className="btn btn-ghost btn-sm" title="View Day-wise Material Consumption">
-              <i className="ph ph-calendar" />Day-wise consumption
-            </Link>
+            {(p.low || p.store || p.plant || p.q) && (
+              <IntentLink href={href({ from: p.from, to: p.to })} className="btn-link text-xs danger ml-4">
+                <i className="ph ph-x" />Reset
+              </IntentLink>
+            )}
           </form>
 
-          {/* Action Modals: Opening Stock & Stock Adjustment */}
           <div className="d-flex ai-c gap-8 f-wrap">
+            <span className="muted text-sm nowrap">{plural(totalCount ?? rows.length, 'row')}</span>
+            <details className="dl-menu q-menu">
+              <summary className="btn btn-ghost btn-sm">
+                <span className="q-label">More</span>
+                <i className="ph ph-caret-down q-caret" />
+              </summary>
+              <div className="dl-list">
+                <IntentLink href="/inventory/inwards" className="dl-item"><i className="ph ph-sign-in" />Inwards</IntentLink>
+                <IntentLink href="/inventory/issue" className="dl-item"><i className="ph ph-sign-out" />Outwards</IntentLink>
+                <Link prefetch={false} href={`/production/reports?tab=consumption&from=${p.from}&to=${p.to}`} className="dl-item"><i className="ph ph-chart-line-up" />Day-wise use</Link>
+                <a className="dl-item" href={`/inventory/export?${p.qs}`}><i className="ph ph-download-simple" />Export CSV</a>
+              </div>
+            </details>
+
             <Modal
               title="Load Raw Material Opening Stock"
               icon="ph-upload-simple"
-              label="Opening stock (CSV)"
+              label="Opening stock"
               btnIcon="ph-upload-simple"
               btnClass="btn btn-ghost btn-sm"
             >
@@ -148,7 +165,7 @@ export default async function Stock({ searchParams }) {
               icon="ph-sliders-horizontal"
               label="Adjust stock"
               btnIcon="ph-sliders-horizontal"
-              btnClass="btn btn-ghost btn-sm"
+              btnClass="btn btn-primary btn-sm"
               size="large"
             >
               <div className="modal-body">
@@ -201,14 +218,39 @@ export default async function Stock({ searchParams }) {
                   <th className="r">Out</th>
                   <th className="r">Closing</th>
                   <th className="r">Min Level</th>
+                  <th className="r">Batches</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
                   const lowStock = isLow(r)
+                  const bs = batchesOf[`${r.store_id}-${r.material_id}`] || []
+                  // Batch-wise inventory, shown under the row when it is opened: stock left per batch, oldest first.
+                  const detail = bs.length > 0 && (
+                    <div className="batch-box">
+                      <table className="tbl tbl-sm">
+                        <thead><tr><th>Batch no</th><th>Supplier lot</th><th>First in</th><th>From</th><th className="r">Qty ({r.uom})</th></tr></thead>
+                        <tbody>
+                          {bs.map((b) => {
+                            const g = lotOf[`${r.material_id}|${b.batch_no}`]
+                            return (
+                              <tr key={b.batch_no}>
+                                <td className="fw6 nowrap" data-label="Batch no">{b.batch_no === 'OPENING' ? 'Opening stock' : b.batch_no}</td>
+                                <td data-label="Supplier lot">{g?.lot || <span className="muted">—</span>}</td>
+                                <td className="nowrap" data-label="First in">{day(b.first_date)}</td>
+                                <td data-label="From">{g?.grn ? <Link prefetch={false} className="qno" href={`/inventory/po?view_grn=${g.grn.id}`}>{g.grn.grn_no}</Link> : <span className="muted">—</span>}</td>
+                                <td className={`num fw6${Number(b.qty) < 0 ? ' red' : ''}`} data-label="Qty">{qty(b.qty)}</td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                      <p className="muted text-xs batch-note">Issues and production take the oldest batches first.</p>
+                    </div>
+                  )
                   return (
-                    <tr key={`${r.store_id}-${r.material_id}`}>
-                      <td className="nowrap">{r.store} <span className="muted">{r.plant_code}</span></td>
+                    <StockRow key={`${r.store_id}-${r.material_id}`} span={9} label={r.name} detail={detail || null}
+                      first={<>{r.store} <span className="muted">{r.plant_code}</span></>}>
                       <td data-label="Material">
                         <span className="mat-name">{r.name}</span>
                         <span className="mat-sub">{r.code} · {r.category}</span>
@@ -224,7 +266,10 @@ export default async function Stock({ searchParams }) {
                       <td className="num muted" data-label="Min level">
                         {r.min_level != null && !r.wip ? qty(r.min_level) : '—'}
                       </td>
-                    </tr>
+                      <td className="num" data-label="Batches">
+                        {bs.length ? <span className="badge b-none">{plural(bs.length, 'batch', 'batches')}</span> : <span className="muted">—</span>}
+                      </td>
+                    </StockRow>
                   )
                 })}
               </tbody>

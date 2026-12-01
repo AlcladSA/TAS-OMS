@@ -5,6 +5,8 @@ import Slip from '../Slip'
 export default function IssueDialog({ issue, s, closeHref }) {
   if (!issue) return null
   issue.items?.sort((a, b) => a.id - b.id)
+  // "Opening 1,200 · 1000123 800": the batches a line took (issue.batches, by material).
+  const batchText = (i) => (issue.batches?.[i.material_id] || []).map((b) => `${b.batch_no === 'OPENING' ? 'Opening' : b.batch_no} ${qty(b.qty)}`).join(' · ')
 
   const footer = null
 
@@ -23,8 +25,8 @@ export default function IssueDialog({ issue, s, closeHref }) {
         ['FROM', [storeLabel(issue.from)]],
         ['TO', [storeLabel(issue.to)]],
       ]}
-      heads={['MATERIAL', 'CODE', 'UOM', 'QTY']}
-      rows={issue.items?.map((i) => [i.m?.name, i.m?.code, i.m?.uom, qty(i.qty)]) || []}
+      heads={['MATERIAL', 'CODE', 'BATCH', 'UOM', 'QTY']}
+      rows={issue.items?.map((i) => [i.m?.name, i.m?.code, batchText(i) || '—', i.m?.uom, qty(i.qty)]) || []}
       notes={issue.notes}
       signs={['Issued By', 'Received By']}
     />
@@ -99,7 +101,7 @@ export default function IssueDialog({ issue, s, closeHref }) {
               <tbody>
                 {issue.items?.map((i) => (
                   <tr key={i.id}>
-                    <td data-label="Material"><span className="mat-name">{i.m?.name}</span></td>
+                    <td data-label="Material"><span className="mat-name">{i.m?.name}</span>{batchText(i) && <span className="mat-sub">Batches: {batchText(i)}</span>}</td>
                     <td data-label="Code">{i.m?.code}</td>
                     <td data-label="UoM">{i.m?.uom}</td>
                     <td className="num fw6" data-label="Quantity">{qty(i.qty)}</td>

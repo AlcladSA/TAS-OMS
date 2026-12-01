@@ -1,16 +1,14 @@
 import Link from 'next/link'
 import { db, requireRole } from '@/lib/server'
 import { invMasters, storeLabel } from '@/lib/inventory'
-import { SHIFTS, STEPS, fgItems, prodOrder } from '@/lib/production'
+import { SHIFTS, STEPS, prodOrder } from '@/lib/production'
 import { listCoreSettings } from '@/lib/bom-server'
-import { calcDprBOM } from '@/lib/bom'
-import { can, day, money, qty, splitName, today } from '@/lib/tas'
-import { Combobox, Modal, ModalFoot } from '../../../ui'
+import { can, day, money, qty, splitName } from '@/lib/tas'
+import { Modal, ModalFoot } from '../../../ui'
 import ProdTabs from '../../ProdTabs'
-import DprForm from '../../dpr/DprForm'
-import QcForm from '../../qc/QcForm'
 import IssueRmPanel from './IssueRmPanel'
-import { autoIssuePlan, cancelPlan, closePlanShort, qcProduction, startPlanAnyway } from '../../actions'
+import { issueLinesFor, issueMaterialsOf, rmStockMapFor } from '../../issueLines'
+import { autoIssuePlan, cancelPlan, closePlanShort, startPlanAnyway } from '../../actions'
 
 export async function generateMetadata({ params }) {
   const { data } = await db().from('production_plans').select('plan_no').eq('id', (await params).id).maybeSingle()
@@ -18,16 +16,16 @@ export async function generateMetadata({ params }) {
 }
 
 // One production order (one product): everything about it on one page. Tracker, its lines per customer order, the
-// step it is on right here (Issue RM → Record production, any number of times → QC), and its history.
+// step it is on (Issue RM here; output on Production entries; checking on FG QC), and its history.
 export default async function ProductionOrder({ params }) {
   const { id } = await params
-  const [me, loaded, { materials }, { settings: coreSettings }, fg, { data: options }] = await Promise.all([
-    requireRole('plant'), prodOrder(id), invMasters(), listCoreSettings(), fgItems(), db().rpc('item_options'),
+  const [me, loaded, { materials }, { settings: coreSettings }] = await Promise.all([
+    requireRole('plant'), prodOrder(id), invMasters(), listCoreSettings(),
   ])
   if (!loaded) {
     return <div className="empty"><i className="ph ph-file-dashed" /><h3>This production order doesn&apos;t exist</h3><Link prefetch={false} href="/production" className="btn btn-primary btn-sm">Back to Production</Link></div>
   }
-  const { plan, position, rmStock } = loaded
+  const { plan } = loaded
   const back = `/production/order/${plan.id}`
   const open = plan.status === 'OPEN'
   const planned = plan.items.reduce((n, i) => n + Number(i.qty), 0)
@@ -40,21 +38,10 @@ export default async function ProductionOrder({ params }) {
   const canIssue = can(me, 'manager')
 
   // Issue RM: BOM for what is still to make, against this order's own material, free line stock and the RM store.
-  const bom = open && left > 0 ? calcDprBOM([{ fg_item: plan.f, good_qty: left }], coreSettings, materials) : []
-  const issueLines = bom.map((b) => {
-    const pos = position[b.material_id] || {}
-    const own = Math.max(0, (pos.issued || 0) - (pos.used || 0))
-    return {
-      key: b.key, material_id: b.material_id, material_name: b.material_name, material_code: b.material_code, layer_name: b.layer_name,
-      system_qty: b.system_qty, uom: b.uom, own, free: Math.max(0, (pos.line_stock || 0) - own - (pos.held_by_others || 0)), rm: rmStock[b.material_id] || 0,
-    }
-  })
-
-  const planRows = plan.items.map((i) => ({
-    item: String(i.fg_item_id), plan_item: String(i.id), planned: qty(Math.max(0, i.qty - i.produced_qty)),
-    label: `${plan.f?.code} · ${i.o ? `${i.o.quote_no} ${splitName(i.o.customer_name).en}` : 'For stock'}`,
-  }))
-  const qcRows = waitingQc.map((x) => ({ ...x, f: { code: plan.f?.code, color_name: plan.f?.color_name }, p: x.d, lineLabel: storeLabel(plan.line) }))
+  const issueLines = open ? issueLinesFor(loaded, left, coreSettings, materials) : []
+  const issueMaterials = open ? issueMaterialsOf(materials) : []
+  const issueStockMap = open ? rmStockMapFor(loaded) : {}
+  const issueBatches = open ? (loaded.rmBatches || []) : []
 
   const steps = [
     { label: 'Created', icon: 'ph-calendar-plus', done: true, time: day(plan.plan_date) },
@@ -82,7 +69,7 @@ export default async function ProductionOrder({ params }) {
             {plan.close_reason && <span className="muted text-sm mt-4">{plan.status === 'CANCELLED' ? 'Cancelled' : 'Closed short'}: {plan.close_reason}</span>}
           </div>
           <div className="row-acts">
-            <a href={`/production/print?id=${plan.id}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm"><i className="ph ph-printer" />Print</a>
+            <a href={`/production/print?id=${plan.id}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm ic-only" title="Print" aria-label="Print"><i className="ph ph-printer" /><span>Print</span></a>
             {open && plan.released_at && (
               <Modal title={`Close ${plan.plan_no} short`} icon="ph-stop-circle" label="Close short" btnIcon="ph-stop-circle" btnClass="btn btn-ghost btn-sm" size="small">
                 <form action={closePlanShort}>
@@ -103,7 +90,7 @@ export default async function ProductionOrder({ params }) {
                     <p>Nothing was made on it yet. It stays listed as Cancelled and its pieces go back to &ldquo;What orders still need&rdquo;.{plan.issues.length > 0 && ' Raw material already issued stays on the line.'}</p>
                     <div className="fg"><label htmlFor="cancel-why">Reason <span className="req">*</span></label><input id="cancel-why" name="reason" required maxLength={200} placeholder="Customer changed the order…" /></div>
                   </div>
-                  <ModalFoot label="Cancel production order" icon="ph-prohibit" cls="btn-danger" />
+                  <ModalFoot label="Cancel order" icon="ph-prohibit" cls="btn-danger" />
                 </form>
               </Modal>
             )}
@@ -146,10 +133,10 @@ export default async function ProductionOrder({ params }) {
         plan.released_at ? (
           <details className="card mb-16 disclosure">
             <summary className="tbl-top" style={{ cursor: 'pointer' }}><h2 className="tbl-ttl"><i className="ph ph-arrows-left-right" />Issue more raw material</h2><span className="muted text-sm">For the {qty(left)} pcs still to make</span></summary>
-            <div style={{ padding: '0 16px 16px' }}><IssueRmPanel lines={issueLines} action={autoIssuePlan.bind(null, plan.id)} /></div>
+            <div style={{ padding: '0 16px 16px' }}><IssueRmPanel lines={issueLines} materials={issueMaterials} stockMap={issueStockMap} rmBatches={issueBatches} action={autoIssuePlan.bind(null, plan.id)} /></div>
           </details>
         ) : (
-          <div className="card mb-16">
+          <div className="card mb-16" id="step-rm" style={{ scrollMarginTop: 80 }}>
             <div className="tbl-top">
               <div>
                 <h2 className="tbl-ttl"><i className="ph ph-arrows-left-right" />Step: issue raw material to {plan.line?.name}</h2>
@@ -165,37 +152,37 @@ export default async function ProductionOrder({ params }) {
                 </form>
               </Modal>
             </div>
-            <div style={{ padding: '0 16px 16px' }}><IssueRmPanel lines={issueLines} action={autoIssuePlan.bind(null, plan.id)} /></div>
+            <div style={{ padding: '0 16px 16px' }}><IssueRmPanel lines={issueLines} materials={issueMaterials} stockMap={issueStockMap} rmBatches={issueBatches} action={autoIssuePlan.bind(null, plan.id)} /></div>
           </div>
         )
       )}
       {open && !plan.released_at && !canIssue && (
-        <div className="banner info mb-16"><i className="ph ph-hourglass" /><span>Waiting for the store to issue the raw material.</span></div>
+        <div className="banner info mb-16" id="step-rm" style={{ scrollMarginTop: 80 }}><i className="ph ph-hourglass" /><span>Waiting for the store to issue the raw material.</span></div>
       )}
 
-      {/* Step: Record production (as often as needed, part of the order per shift) */}
+      {/* Step: output. Entered on Production entries (one DPR per shift), not here. */}
       {open && plan.released_at && left > 0 && (
-        <div className="mb-16">
-          <DprForm fg={fg.filter((f) => !f.b_grade)} materials={materials} planRows={planRows} options={options || {}} coreSettings={coreSettings}>
-            <h2 className="fsec-ttl"><i className="ph ph-factory" />Step: record production · {qty(left)} pcs still to make</h2>
-            <input type="hidden" name="plan" value={plan.id} />
-            <input type="hidden" name="line" value={plan.line?.id} />
-            <div className="fgrid-4">
-              <div className="fg"><label htmlFor="date">Date</label><input id="date" name="date" type="date" defaultValue={today()} max={today()} required /></div>
-              <div className="fg">
-                <label htmlFor="shift">Shift</label>
-                <Combobox id="shift" name="shift" defaultValue={plan.shift || 'DAY'} required options={Object.entries(SHIFTS).map(([k, l]) => ({ value: k, label: l }))} />
-              </div>
-              <div className="fg"><label htmlFor="operator">Operator / incharge</label><input id="operator" name="operator" placeholder="Shift incharge…" /></div>
-              <div className="fg"><label htmlFor="notes">Notes</label><input id="notes" name="notes" placeholder="Breakdowns, coil changes…" /></div>
+        <div className="card mb-16" id="step-line" style={{ scrollMarginTop: 80 }}>
+          <div className="tbl-top">
+            <div>
+              <h2 className="tbl-ttl"><i className="ph ph-factory" />Step: output · {qty(left)} pcs still to make</h2>
+              <span className="muted text-sm">Each shift&apos;s output is entered in the On the line tab.</span>
             </div>
-          </DprForm>
+          </div>
         </div>
       )}
 
       {/* Step: QC for the pieces made and not checked yet */}
       {waitingQc.length > 0 && (
-        <div className="mb-16"><QcForm action={qcProduction} rows={qcRows} shifts={SHIFTS} back={back} /></div>
+        // Pieces are checked on FG QC only (pass / B-grade / reject moves them into stock); here, how many wait.
+        <div className="card mb-16" id="step-qc" style={{ scrollMarginTop: 80 }}>
+          <div className="tbl-top">
+            <div>
+              <h2 className="tbl-ttl"><i className="ph ph-seal-check" />Step: QC · {qty(waitingQc.reduce((n, x) => n + Number(x.good_qty || 0), 0))} pcs waiting</h2>
+              <span className="muted text-sm">From {[...new Set(waitingQc.map((x) => x.d?.dpr_no).filter(Boolean))].join(', ')}. Pass, B-grade or reject them on QC.</span>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* History */}

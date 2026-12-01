@@ -526,7 +526,7 @@ export default async function Reports({ searchParams }) {
           <div className="card">
             <div className="tbl-top">
               <h2 className="tbl-ttl"><i className="ph ph-recycle" />Wastage &amp; scrap per DPR {day(from)} – {day(to)}</h2>
-              <a href={`/production/reports/export?kind=scrap&from=${from}&to=${to}`} className="btn btn-ghost btn-sm"><i className="ph ph-download-simple" />Export</a>
+              <a href={`/production/reports/export?kind=scrap&from=${from}&to=${to}`} className="btn btn-ghost btn-sm ic-only" title="Export CSV" aria-label="Export CSV"><i className="ph ph-download-simple" /><span>Export</span></a>
             </div>
             <div className="tbl-wrap">
               <table className="tbl">

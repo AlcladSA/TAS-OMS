@@ -1,10 +1,10 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { QUEUE_MINE, attachPayments, batchQueues, db, fetchOrder, filterOrders, findOrder, myWorkIds, orderCounts, orderHistory, requireRole } from '@/lib/server'
+import { defaultPaymentAccountOf, getSettings, paymentAccountsOf } from '@/lib/settings'
 import { can } from '@/lib/tas'
 import { IntentLink, LinkBusy } from '../ui'
 import OrdersView from './OrdersView'
-import PageHelp from '../PageHelp'
 import DriveSyncButton from '../DriveSyncButton'
 
 // Workflow pipeline stages:
@@ -75,12 +75,15 @@ export default async function Orders({ searchParams }) {
   let q = status === 'MINE' ? QUEUE_MINE(base, mine) : filterOrders(base, status, b)
   if (term) q = q.or(`quote_no.ilike.%${term}%,customer_name.ilike.%${term}%,doc_no.ilike.%${term}%`)
 
-  const [{ data: orders, error }, c, view, history] = await Promise.all([
+  const [{ data: orders, error }, c, view, history, s] = await Promise.all([
     q,
     countsPromise,
     viewPromise,
     historyPromise,
+    getSettings(),
   ])
+  const accounts = paymentAccountsOf(s)
+  const defaultAccount = defaultPaymentAccountOf(s)
   const countOf = (s) => (s === 'MINE' ? mine.length : c[s || 'ALL']) ?? 0
   const more = orders?.length > PAGE
   const rows = orders?.slice(0, PAGE)
@@ -110,7 +113,6 @@ export default async function Orders({ searchParams }) {
 
   return (
     <>
-      <PageHelp page="orders" />
       <div className="card">
         <div className="tbl-top">
           <nav className="tabs tabs-dynamic mb-0" aria-label="Which orders">
@@ -144,7 +146,7 @@ export default async function Orders({ searchParams }) {
                 aria-label={filter ? `Filter: ${filter.label}` : 'More filters'}
               >
                 <i className="ph ph-funnel" />
-                <span className="q-label">{filter?.label || 'More filters'}</span>
+                {filter && <span className="q-label">{filter.label}</span>}
                 <i className="ph ph-caret-down q-caret" />
               </summary>
               <div className="dl-list">
@@ -223,10 +225,10 @@ export default async function Orders({ searchParams }) {
             </form>
             {boss && (
               <>
-                <a className="btn btn-ghost btn-sm" href={`/admin/export/orders?${exportParams}`}>
-                  <i className="ph ph-download-simple" />Export
+                <a className="btn btn-ghost btn-sm ic-only" title="Export CSV" aria-label="Export CSV" href={`/admin/export/orders?${exportParams}`}>
+                  <i className="ph ph-download-simple" /><span>Export</span>
                 </a>
-                <DriveSyncButton label="Drive Sync" />
+                <DriveSyncButton label="Drive Sync" cls="btn btn-ghost btn-sm ic-only" />
               </>
             )}
             {can(me, 'sales') && (
@@ -248,6 +250,8 @@ export default async function Orders({ searchParams }) {
           term={term}
           sortHrefs={sortHrefs}
           SORTS={SORTS}
+          accounts={accounts}
+          defaultAccount={defaultAccount}
         />
         {(page > 1 || more) && (
           <div className="tbl-foot center">

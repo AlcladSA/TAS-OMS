@@ -142,7 +142,7 @@ const EXPORTS = {
     return toCSV(example, [...MASTERS.customers.cols.map((c) => [c, (r) => r[c]]), ['salesperson', (r) => r.salesperson]])
   },
   // Inventory masters: same headers as their import.
-  ...Object.fromEntries(['plants', 'stores', 'materials', 'vendors'].map((t) => [t, async () => {
+  ...Object.fromEntries(['plants', 'stores', 'materials', 'vendors', 'qc_checks', 'qc_forms'].map((t) => [t, async () => {
     const rows = await all(() => db().from(t).select('*').order('id'))
     return toCSV(rows, MASTERS[t].cols.map((c) => [c, (r) => r[c]]))
   }])),
@@ -157,6 +157,14 @@ const EXPORTS = {
       { plant_code: 'PLANT-1', code: 'LINE-1', name: 'Continuous ACP Line 1', type: 'WIP' },
     ]
     return toCSV(example, MASTERS.stores.cols.map((c) => [c, (r) => r[c]]))
+  },
+  'qc_checks-template': async () => {
+    const example = [
+      { code: 'TC-01', kind: 'TOP_COIL', name: 'Thickness', check_type: 'NUMBER', unit: 'mm', ref: 'thickness', tol: 0.02 },
+      { code: 'CO-02', kind: 'CORE', name: 'Moisture', check_type: 'NUMBER', unit: '%', max_value: 0.1 },
+      { code: 'OT-02', kind: 'OTHER', name: 'Packing intact', check_type: 'PASS_FAIL' },
+    ]
+    return toCSV(example, MASTERS.qc_checks.cols.map((c) => [c, (r) => r[c]]))
   },
   'vendors-template': async () => {
     const example = [{
