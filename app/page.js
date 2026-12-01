@@ -182,30 +182,6 @@ export default async function Dashboard() {
               </table>
             </div>
           </section>
-
-          <section className="card dash-fill" aria-labelledby="h-act">
-            <div className="dash-card-head">
-              <h2 id="h-act">Latest activity</h2>
-              {boss && <Link prefetch={false} href="/admin/activity">Full log →</Link>}
-            </div>
-            <div className="dash-activity-list">
-              {feed.map((ev, i) => {
-                // Consecutive events on the same order share one header.
-                const same = i > 0 && feed[i - 1].order_id === ev.order_id
-                return (
-                  <div key={ev.id} className="dash-activity-item">
-                    <div className="dash-act-acts">
-                      <span className="fw6 text-sm">{ev.action}</span>
-                      {!same && ev.order?.quote_no && <Link prefetch={false} href={`/orders?view=${ev.order_id}`} className="qno">{ev.order.quote_no}</Link>}
-                      <span className="text-xs muted dash-act-by">{ev.by_name || 'System'} · {day(ev.at)}</span>
-                    </div>
-                    {ev.detail && <p className="dash-act-detail" title={ev.detail}>{ev.detail}</p>}
-                  </div>
-                )
-              })}
-              {!feed.length && <div className="c muted dash-activity-item">No activity yet.</div>}
-            </div>
-          </section>
         </div>
 
         <div className="dash-side">
@@ -242,6 +218,30 @@ export default async function Dashboard() {
             </section>
           )}
 
+
+          <section className="card dash-fill" aria-labelledby="h-act">
+            <div className="dash-card-head">
+              <h2 id="h-act">Latest activity</h2>
+              {boss && <Link prefetch={false} href="/admin/activity">Full log →</Link>}
+            </div>
+            <div className="dash-activity-list">
+              {feed.map((ev, i) => {
+                // Consecutive events on the same order share one header.
+                const same = i > 0 && feed[i - 1].order_id === ev.order_id
+                return (
+                  <div key={ev.id} className="dash-activity-item">
+                    <div className="dash-act-acts">
+                      <span className="fw6 text-sm">{ev.action}</span>
+                      {!same && ev.order?.quote_no && <Link prefetch={false} href={`/orders?view=${ev.order_id}`} className="qno">{ev.order.quote_no}</Link>}
+                      <span className="text-xs muted dash-act-by">{ev.by_name || 'System'} · {day(ev.at)}</span>
+                    </div>
+                    {ev.detail && <p className="dash-act-detail" title={ev.detail}>{ev.detail}</p>}
+                  </div>
+                )
+              })}
+              {!feed.length && <div className="c muted dash-activity-item">No activity yet.</div>}
+            </div>
+          </section>
         </div>
       </div>
     </div>
