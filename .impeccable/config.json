@@ -80,6 +80,33 @@
         ],
         "createdAt": "2026-10-31T08:45:56.271Z",
         "reason": "Claude: inline code chips and severity pills, small padding by design"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "UI-AUDIT-2026-12-01.html"
+        ],
+        "createdAt": "2026-12-01T14:28:36.154Z",
+        "reason": "Claude: static scan pairs dark-theme tokens with light backgrounds; every same-theme pair computed at >=4.5:1 after accent darkened to #c42424"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "UI-AUDIT-2026-12-01.html"
+        ],
+        "createdAt": "2026-12-01T14:28:54.352Z",
+        "reason": "Claude: uppercase is only on short eyebrow labels and table headers"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "UI-AUDIT-2026-12-01.html"
+        ],
+        "createdAt": "2026-12-01T14:28:54.717Z",
+        "reason": "Claude: flagged elements are small severity pills and inline code chips, padded by design"
       }
     ]
   }

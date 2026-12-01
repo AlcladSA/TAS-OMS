@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 
 // Keys are counted, not random, so the server and browser render the same field ids.
 const blank = (key) => ({ key, bank: '', swift: '', currency: 'SAR', acc: '', iban: '' })
-const FIELDS = [['bank', 'Bank name', 'Alinma bank'], ['swift', 'SWIFT code', 'INMASARIXXX'], ['currency', 'Currency', 'SAR'], ['acc', 'Account no', '68 2057 6816 8000'], ['iban', 'IBAN', 'SA95 0500 0068 2057 6816 8000']]
+const FIELDS = [['bank', 'Bank name', 'e.g. Bank name'], ['swift', 'SWIFT code', 'e.g. ABCDSARI'], ['currency', 'Currency', 'e.g. SAR'], ['acc', 'Account no', 'e.g. 0000 0000 0000'], ['iban', 'IBAN', 'e.g. SA00 0000 0000 0000 0000 0000']]
 
 // Settings → Bank Accounts: any number of accounts, printed on quotes and proforma invoices in this order.
 // Sent to saveSettings as one JSON field (bank_accounts); rows with no account no and no IBAN are dropped there.

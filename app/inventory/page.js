@@ -144,7 +144,7 @@ export default async function Stock({ searchParams }) {
                         Contains all 2,203 active factory coils, granules &amp; films. Enter quantities and upload.
                       </div>
                     </div>
-                    <a href="/inventory/export/template" download className="btn btn-secondary btn-sm f-no-shrink">
+                    <a href="/inventory/export/template" download className="btn btn-ghost btn-sm f-no-shrink">
                       <i className="ph ph-file-arrow-down" />Download Template
                     </a>
                   </div>

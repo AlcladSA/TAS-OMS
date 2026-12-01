@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { calcPanelBOM, DEFAULT_CORE_SETTINGS, STANDARD_GRADES } from '@/lib/bom'
 import { qty } from '@/lib/tas'
 
 const STD_OPTIONS = STANDARD_GRADES.map((s) => `${s.grade}${s.core === 'FRB1' ? '-FRB1' : ''}`)
 
 export default function CalculatorCard({ coreSettings = [] }) {
+  const id = useId()
   const [grade, setGrade] = useState('AL4050') // '' = custom (parametric formula)
   const [brand, setBrand] = useState('ALCLAD')
   const [colorCode, setColorCode] = useState('RAL7001H')
@@ -51,30 +52,30 @@ export default function CalculatorCard({ coreSettings = [] }) {
       {/* ── Inputs Grid ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 20 }}>
         <div>
-          <label className="text-xs muted block mb-1">Grade</label>
-          <select className="tsearch" style={{ width: '100%', padding: '8px 10px', fontWeight: 600 }} value={grade} onChange={(e) => setGrade(e.target.value)}>
+          <label htmlFor={`${id}-grade`} className="text-xs muted d-block mb-4">Grade</label>
+          <select id={`${id}-grade`} className="tsearch" style={{ width: '100%', padding: '8px 10px', fontWeight: 600 }} value={grade} onChange={(e) => setGrade(e.target.value)}>
             {STD_OPTIONS.map((g) => <option key={g} value={g}>{g} (standard, 4 mm)</option>)}
             <option value="">Custom (formula)</option>
           </select>
         </div>
 
         <div>
-          <label className="text-xs muted block mb-1">Brand</label>
-          <select className="tsearch" style={{ width: '100%', padding: '8px 10px' }} value={brand} onChange={(e) => setBrand(e.target.value)}>
+          <label htmlFor={`${id}-brand`} className="text-xs muted d-block mb-4">Brand</label>
+          <select id={`${id}-brand`} className="tsearch" style={{ width: '100%', padding: '8px 10px' }} value={brand} onChange={(e) => setBrand(e.target.value)}>
             <option>ALCLAD</option>
             <option>ALUMAX</option>
           </select>
         </div>
 
         <div>
-          <label className="text-xs muted block mb-1">Colour code</label>
-          <input className="tsearch" style={{ width: '100%', padding: '8px 10px' }} value={colorCode} onChange={(e) => setColorCode(e.target.value.toUpperCase())} />
+          <label htmlFor={`${id}-color`} className="text-xs muted d-block mb-4">Colour code</label>
+          <input id={`${id}-color`} className="tsearch" style={{ width: '100%', padding: '8px 10px' }} value={colorCode} onChange={(e) => setColorCode(e.target.value.toUpperCase())} />
         </div>
 
         {!std && (<>
         <div>
-          <label className="text-xs muted block mb-1">Core Type</label>
-          <select
+          <label htmlFor={`${id}-core`} className="text-xs muted d-block mb-4">Core Type</label>
+          <select id={`${id}-core`}
             className="tsearch"
             style={{ width: '100%', padding: '8px 10px', fontWeight: 600 }}
             value={coreType}
@@ -92,8 +93,8 @@ export default function CalculatorCard({ coreSettings = [] }) {
         </div>
 
         <div>
-          <label className="text-xs muted block mb-1">Total Panel Thk (mm)</label>
-          <input
+          <label htmlFor={`${id}-thk`} className="text-xs muted d-block mb-4">Total Panel Thk (mm)</label>
+          <input id={`${id}-thk`}
             type="number"
             step="0.1"
             min="1"
@@ -106,8 +107,8 @@ export default function CalculatorCard({ coreSettings = [] }) {
         </div>
 
         <div>
-          <label className="text-xs muted block mb-1">Top Skin (mm)</label>
-          <input
+          <label htmlFor={`${id}-top`} className="text-xs muted d-block mb-4">Top Skin (mm)</label>
+          <input id={`${id}-top`}
             type="number"
             step="0.01"
             min="0.1"
@@ -120,8 +121,8 @@ export default function CalculatorCard({ coreSettings = [] }) {
         </div>
 
         <div>
-          <label className="text-xs muted block mb-1">Bottom Skin (mm)</label>
-          <input
+          <label htmlFor={`${id}-bot`} className="text-xs muted d-block mb-4">Bottom Skin (mm)</label>
+          <input id={`${id}-bot`}
             type="number"
             step="0.01"
             min="0.1"
@@ -135,8 +136,8 @@ export default function CalculatorCard({ coreSettings = [] }) {
         </>)}
 
         <div>
-          <label className="text-xs muted block mb-1">Width (mm)</label>
-          <input
+          <label htmlFor={`${id}-width`} className="text-xs muted d-block mb-4">Width (mm)</label>
+          <input id={`${id}-width`}
             type="number"
             step="10"
             min="500"
@@ -149,8 +150,8 @@ export default function CalculatorCard({ coreSettings = [] }) {
         </div>
 
         <div>
-          <label className="text-xs muted block mb-1">Length (mm)</label>
-          <input
+          <label htmlFor={`${id}-length`} className="text-xs muted d-block mb-4">Length (mm)</label>
+          <input id={`${id}-length`}
             type="number"
             step="10"
             min="500"
@@ -163,8 +164,8 @@ export default function CalculatorCard({ coreSettings = [] }) {
         </div>
 
         <div>
-          <label className="text-xs muted block mb-1">Quantity (Pieces)</label>
-          <input
+          <label htmlFor={`${id}-pcs`} className="text-xs muted d-block mb-4">Quantity (Pieces)</label>
+          <input id={`${id}-pcs`}
             type="number"
             min="1"
             step="1"

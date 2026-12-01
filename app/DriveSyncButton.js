@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { toast } from './ui'
 
 export default function DriveSyncButton({ month, label = 'Sync to Drive', cls = 'btn btn-ghost btn-sm' }) {
   const [syncing, setSyncing] = useState(false)
@@ -21,7 +22,7 @@ export default function DriveSyncButton({ month, label = 'Sync to Drive', cls = 
       setTimeout(() => setSynced(false), 4000)
     } catch (err) {
       console.error('Drive sync failed:', err)
-      alert('Could not sync orders to Google Drive: ' + err.message)
+      toast("Couldn't sync orders to Google Drive. Try again.", 'error')
     } finally {
       setSyncing(false)
     }

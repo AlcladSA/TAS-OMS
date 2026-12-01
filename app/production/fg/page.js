@@ -76,7 +76,7 @@ export default async function FGStock({ searchParams }) {
                         Contains all 3,800 standard products with specs. Enter piece counts and upload.
                       </div>
                     </div>
-                    <a href="/production/fg/export/template" download className="btn btn-secondary btn-sm f-no-shrink">
+                    <a href="/production/fg/export/template" download className="btn btn-ghost btn-sm f-no-shrink">
                       <i className="ph ph-file-arrow-down" />Download Template
                     </a>
                   </div>

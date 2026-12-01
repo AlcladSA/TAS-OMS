@@ -3,7 +3,7 @@ import { startTransition, useActionState, useEffect, useMemo, useRef, useState }
 import Link from 'next/link'
 import { createQuote, quickAddCustomer, updateOrder } from '../actions'
 import { calcM2, day, describe, lineTotal, money, plural, today, totals, vatPct } from '@/lib/tas'
-import { Combobox, UnsavedGuard } from '../../ui'
+import { Combobox, Modal, UnsavedGuard, useModalClose } from '../../ui'
 
 const PICKS = ['brand', 'color_code', 'grade', 'core', 'skin', 'width', 'length', 'thickness']
 const LABELS = { grade: 'Grade', core: 'Core', skin: 'Al skin', width: 'Width', length: 'Length', thickness: 'Thickness' }
@@ -23,28 +23,54 @@ const INPUT_MODE = { width: 'numeric', length: 'numeric', thickness: 'decimal', 
 // Lines of an edited order carry id, plus min (already dispatched) and locked (on a DO, can't be removed).
 const NEW_CUST = [['name', 'Customer name', 'full'], ['mobile', 'Mobile'], ['email', 'Email'], ['vat_no', 'VAT no'], ['cr_no', 'CR no'], ['country', 'Country'], ['address', 'Address', 'full']]
 
+// Body of the New customer pop-up (shared Modal: Esc / backdrop / ✕ ask before throwing away what was typed).
+function NewCustomer({ onAdded }) {
+  const close = useModalClose()
+  const [nc, setNc] = useState({})
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function save() {
+    if (!String(nc.name || '').trim()) return setErr('Enter the customer name.')
+    setBusy(true)
+    const fd = new FormData()
+    for (const [k, v] of Object.entries(nc)) fd.set(k, v)
+    const res = await quickAddCustomer(fd).catch(() => ({ error: "Couldn't save. Check your connection and try again." }))
+    setBusy(false)
+    if (res?.error) return setErr(res.error)
+    onAdded(res.customer)
+    close()
+  }
+  return (
+    <>
+      <div className="modal-body" onKeyDown={(e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save() } }}>
+        {err && <div className="banner error mb-12" role="alert"><i className="ph ph-warning-circle" /><span>{err}</span></div>}
+        <div className="fgrid-2">
+          {/* autofocus as an attribute: the Modal opens after this mounts, and showModal() focuses the field that has it */}
+          {NEW_CUST.map(([k, label, span]) => (
+            <div className={`fg${span ? ` ${span}` : ''}`} key={k}>
+              <label htmlFor={`nc-${k}`}>{label}{k === 'name' && <span className="req"> *</span>}</label>
+              <input id={`nc-${k}`} value={nc[k] || ''} inputMode={k === 'mobile' ? 'tel' : k === 'email' ? 'email' : undefined}
+                ref={k === 'name' ? (el) => el?.setAttribute('autofocus', '') : undefined} onChange={(e) => { setNc((x) => ({ ...x, [k]: e.target.value })); setErr('') }} />
+            </div>
+          ))}
+        </div>
+        <p className="muted text-xs mt-10">A customer code is given automatically. Credit limit and other details can be added later under Settings → Customers.</p>
+      </div>
+      <div className="modal-foot">
+        <button type="button" className="btn btn-ghost" onClick={close} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>
+          {busy ? <span className="spin" /> : <i className="ph ph-check" />}{busy ? 'Saving…' : 'Add customer'}
+        </button>
+      </div>
+    </>
+  )
+}
+
 export default function QuoteForm({ customers: listed, options, fgs = [], salespersons, me, initial, edit, exposure = {}, vatRate }) {
   const [state, action, pending] = useActionState(edit ? updateOrder : createQuote, null)
   // Customers added from this form join the list at once (the cached list catches up on the next load).
   const [added, setAdded] = useState([])
   const customers = added.length ? [...added, ...listed.filter((x) => !added.some((a) => a.id === x.id))] : listed
-  const custRef = useRef(null)
-  const [nc, setNc] = useState({})
-  const [ncErr, setNcErr] = useState('')
-  const [ncBusy, setNcBusy] = useState(false)
-  const openNewCustomer = () => { setNc({}); setNcErr(''); custRef.current.showModal() }
-  async function saveNewCustomer() {
-    if (!String(nc.name || '').trim()) return setNcErr('Enter the customer name.')
-    setNcBusy(true)
-    const fd = new FormData()
-    for (const [k, v] of Object.entries(nc)) fd.set(k, v)
-    const res = await quickAddCustomer(fd).catch(() => ({ error: "Couldn't save. Check your connection and try again." }))
-    setNcBusy(false)
-    if (res?.error) return setNcErr(res.error)
-    setAdded((a) => [res.customer, ...a])
-    pickCustomer(String(res.customer.id))
-    custRef.current.close()
-  }
   const [customerId, setCustomerId] = useState(initial?.customer_id || '')
   const [spId, setSpId] = useState(initial?.salesperson_id || String(me.id))
   // Start with only 1 blank row by default, or existing lines if copying an earlier quote (shown field by field).
@@ -152,9 +178,11 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
               }))}
             />
             {!edit && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={openNewCustomer} title="Customer not in the list? Add them here">
-                <i className="ph ph-user-plus" />New customer
-              </button>
+              // Inside the quote's form, so its fields have no name (they are never sent with the quote).
+              <Modal title="New customer" icon="ph-user-plus" label="New customer" btnIcon="ph-user-plus" btnClass="btn btn-ghost btn-sm"
+                ariaLabel="New customer: add one who is not in the list">
+                <NewCustomer onAdded={(cust) => { setAdded((a) => [cust, ...a]); pickCustomer(String(cust.id)) }} />
+              </Modal>
             )}
             </div>
           </div>
@@ -363,35 +391,6 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
           {pending ? 'Saving…' : edit ? 'Save changes' : 'Submit for approval'}
         </button>
       </div>
-
-      {/* New customer: inside the quote's form, so its fields have no name (they are never sent with the quote). */}
-      <dialog ref={custRef} className="modal" aria-label="New customer"
-        onMouseDown={(e) => { if (e.target === custRef.current && !ncBusy) custRef.current.close() }}>
-        <div className="modal-header">
-          <div className="modal-ttl"><i className="ph ph-user-plus" />New customer
-            <button type="button" className="btn-link x" onClick={() => custRef.current.close()} aria-label="Close" tabIndex={-1}><i className="ph ph-x" /></button>
-          </div>
-        </div>
-        <div className="modal-body" onKeyDown={(e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveNewCustomer() } }}>
-          {ncErr && <div className="banner error mb-12" role="alert"><i className="ph ph-warning-circle" /><span>{ncErr}</span></div>}
-          <div className="fgrid-2">
-            {NEW_CUST.map(([k, label, span]) => (
-              <div className={`fg${span ? ` ${span}` : ''}`} key={k}>
-                <label htmlFor={`nc-${k}`}>{label}{k === 'name' && <span className="req"> *</span>}</label>
-                <input id={`nc-${k}`} value={nc[k] || ''} inputMode={k === 'mobile' ? 'tel' : k === 'email' ? 'email' : undefined}
-                  autoFocus={k === 'name'} data-nodirty="1" onChange={(e) => { setNc((x) => ({ ...x, [k]: e.target.value })); setNcErr('') }} />
-              </div>
-            ))}
-          </div>
-          <p className="muted text-xs mt-10">A customer code is given automatically. Credit limit and other details can be added later under Settings → Customers.</p>
-        </div>
-        <div className="modal-foot">
-          <button type="button" className="btn btn-ghost" onClick={() => custRef.current.close()}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={saveNewCustomer} disabled={ncBusy}>
-            {ncBusy ? <span className="spin" /> : <i className="ph ph-check" />}{ncBusy ? 'Saving…' : 'Add customer'}
-          </button>
-        </div>
-      </dialog>
 
       <dialog ref={confirmRef} className="modal small" aria-label={edit ? 'Save order changes' : 'Submit quotation'}
         onMouseDown={(e) => { if (e.target === confirmRef.current) confirmRef.current.close() }}>

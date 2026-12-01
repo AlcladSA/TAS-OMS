@@ -267,7 +267,7 @@ export default function POTable({
                             })}
                             {items.length === 0 && (
                               <tr>
-                                <td colSpan={9} className="muted text-center" style={{ padding: '16px' }}>
+                                <td colSpan={9} className="muted tc" style={{ padding: '16px' }}>
                                   No items in this purchase order
                                 </td>
                               </tr>

@@ -87,7 +87,7 @@ export default function LinesForm({ action, materials, rate, signed, whole, subm
                     <td className="muted" data-label="Line">{i + 1}</td>
                     <td data-label="Material">
                       <Combobox name="material" value={l.material} onChange={(v) => set(i, 'material', v)} options={options}
-                        placeholder="Search code or name…" required requiredMsg="Pick a material." wide />
+                        placeholder="Search code or name…" required requiredMsg="Pick a material." wide aria-label={`Material, line ${i + 1}`} />
                     </td>
                     <td data-label="Qty">
                       <input name="qty" type="number" inputMode={whole ? 'numeric' : 'decimal'} step={whole ? 1 : 'any'} min={signed ? undefined : whole ? 1 : 0.001} required value={l.qty}

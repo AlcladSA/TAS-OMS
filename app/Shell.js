@@ -249,6 +249,12 @@ export default function Shell({ me, nav, settings, logout, children }) {
     url.searchParams.delete('error')
     window.history.replaceState(window.history.state, '', url)
   }, [msg, kind])
+  // toast() in ui.js: client code that stays on the page (Drive sync).
+  useEffect(() => {
+    const on = (e) => setToast({ ...e.detail, id: Date.now() })
+    window.addEventListener('tas:toast', on)
+    return () => window.removeEventListener('tas:toast', on)
+  }, [])
   // Success messages leave by themselves; errors stay until they are dismissed.
   useEffect(() => {
     if (toast?.kind !== 'success') return
