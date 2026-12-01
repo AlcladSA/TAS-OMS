@@ -54,6 +54,11 @@ export default async function Dashboard() {
   const inProduction = c.AWAIT_DISPATCH || 0
   const readyToShip = c.AWAIT_DO || 0
   const billing = (c.AWAIT_PI || 0) + (c.AWAIT_TAX || 0) + (c.AWAIT_PAYMENT || 0)
+  const more = [
+    can(me, 'plant') && ['/production/dpr/new', 'ph-gear-six', 'Enter shift output'],
+    can(me, 'plant') && ['/inventory/issue/new', 'ph-arrows-left-right', 'Issue to line'],
+    can(me, 'buying') && ['/inventory/po/new', 'ph-shopping-cart', 'New PO'],
+  ].filter(Boolean)
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' })
 
   return (
@@ -71,21 +76,24 @@ export default async function Dashboard() {
               <LinkBusy /><i className="ph ph-plus" />New quotation
             </Link>
           )}
-          {can(me, 'plant') && (
-            <Link prefetch={false} href="/production/dpr/new" className="btn btn-ghost btn-sm">
-              <LinkBusy /><i className="ph ph-gear-six" />Enter shift output
+          {/* With New quotation on show the factory actions fold into a menu; a plant or buying user sees them as buttons. */}
+          {can(me, 'sales') && more.length > 0 ? (
+            <details className="dl-menu q-menu">
+              <summary className="btn btn-ghost btn-sm">
+                <span className="q-label">More</span>
+                <i className="ph ph-caret-down q-caret" />
+              </summary>
+              <div className="dl-list">
+                {more.map(([href, icon, label]) => (
+                  <Link key={href} prefetch={false} href={href} className="dl-item"><i className={`ph ${icon}`} />{label}</Link>
+                ))}
+              </div>
+            </details>
+          ) : more.map(([href, icon, label]) => (
+            <Link key={href} prefetch={false} href={href} className="btn btn-ghost btn-sm">
+              <LinkBusy /><i className={`ph ${icon}`} />{label}
             </Link>
-          )}
-          {can(me, 'plant') && (
-            <Link prefetch={false} href="/inventory/issue/new" className="btn btn-ghost btn-sm">
-              <LinkBusy /><i className="ph ph-arrows-left-right" />Issue to line
-            </Link>
-          )}
-          {can(me, 'buying') && (
-            <Link prefetch={false} href="/inventory/po/new" className="btn btn-ghost btn-sm">
-              <LinkBusy /><i className="ph ph-shopping-cart" />New PO
-            </Link>
-          )}
+          ))}
         </div>
       </div>
 

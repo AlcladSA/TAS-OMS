@@ -826,6 +826,9 @@ button.tab { background: transparent; font: inherit; font-weight: 500; cursor: p
 @media (max-width: 640px) {
   .dash-todo-amt { flex-direction: row; align-items: baseline; gap: 8px; }
   .dash-todo-acts { width: 100%; }
+  .dash-acts { position: relative; }
+  .dash-acts .q-menu { position: static; }
+  .dash-acts .q-menu .dl-list { left: 0; right: 0; }
   .dash-todo-acts .btn { flex: 1; justify-content: center; }
 }
 .dash-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
