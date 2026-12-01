@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { PO_STATUS, day, money, plural, qty } from '@/lib/tas'
+import { DocView } from '../../ui'
 import POActions from './POActions'
 import { poTotals } from './poMoney'
 
@@ -74,6 +75,7 @@ export default function POTable({
           <th className="r">Lines</th>
           <th className="r">Value</th>
           <th className="r">Pending qty</th>
+          <th>Document</th>
           <th>Status</th>
           <th className="r">Actions</th>
         </tr>
@@ -135,6 +137,14 @@ export default function POTable({
                 <td className="num" data-label="Lines">{items.length}</td>
                 <td className="num" data-label="Value">{t.cur !== 'SAR' && <span className="muted">{t.cur} </span>}{money(totalVal)}{t.cur !== 'SAR' && <span className="mat-sub">≈ SAR {money(t.sar)}</span>}</td>
                 <td className="num fw6" data-label="Pending qty">{qty(pendingTotal)}</td>
+                <td className="nowrap" data-label="Document">
+                  <DocView
+                    href={`/inventory/print?type=po&id=${p.id}`}
+                    icon="ph-file-text"
+                    label="PO doc"
+                    title={`${p.po_no} · Purchase Order`}
+                  />
+                </td>
                 <td className="nowrap" data-label="Status"><span className={`badge ${cls}`}>{label}</span></td>
                 <td className="r nowrap" data-label="Actions">
                   <POActions
@@ -150,7 +160,7 @@ export default function POTable({
               {/* ── Collapsible Items Table ── */}
               {isOpen && (
                 <tr className="expanded-row-details">
-                  <td colSpan={9} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
+                  <td colSpan={10} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
                     <div
                       style={{
                         margin: '8px 16px 0',

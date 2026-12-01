@@ -5,7 +5,7 @@ import { QUEUES, batchQueues, db, findOrder, getOrder, go, logEvent, orderHistor
 import { removeInvoices, saveInvoice } from '@/lib/drive'
 import { getSettings } from '@/lib/settings'
 import { fgPosition } from '@/lib/production'
-import { PAY_METHODS, PRODUCTION, calcM2, prodLabel, prodStatus, day, describe, dispatchOpen, int, lineTotal, money, plural, readyOf, today, totals } from '@/lib/tas'
+import { PAY_METHODS, PRODUCTION, calcM2, prodLabel, prodStatus, day, describe, dispatchOpen, int, invoiceTotal, lineTotal, money, payState, plural, readyOf, round2, today, totals } from '@/lib/tas'
 
 const num = (v) => (String(v ?? '').trim() === '' ? NaN : Number(v))
 // After an action, land back where it was started: the order dialog, the list row or Dispatch Items.
@@ -515,28 +515,64 @@ export async function uploadTaxInvoice(fd) {
   go(path, 'ok', 'Tax invoice uploaded.')
 }
 
-// Payment received against one PI (accounts). Part payments add up; record_payment (migrate-023) refuses more
-// than the balance and keeps the PI's paid-in-full flag, which takes the order off Payment due.
+// Payment received against an order's PI totals (or a specific PI if batch_id is passed). Part payments add up;
+// order-level payments allocate sequentially across unpaid PIs via record_payment (migrate-023).
 export async function recordPayment(fd) {
   const me = await requireRole('accounts')
   const o = await getOrder(fd.get('id'), me)
   const path = back(fd, o.id)
-  const batch = (o.batches || []).find((b) => String(b.id) === String(fd.get('batch_id')))
-  if (!batch?.pi_no) go(path, 'error', 'Make the PI first: payments are recorded against it.')
-  const amount = num(fd.get('amount'))
+  const amount = round2(num(fd.get('amount')))
   const date = String(fd.get('paid_on') || '')
   const method = String(fd.get('method') || '')
+  const account = String(fd.get('account') || '').trim().slice(0, 120)
   if (!(amount > 0)) go(path, 'error', 'Enter the amount received (above 0).')
   if (!isDate(date) || date > today()) go(path, 'error', 'Pick the date the payment was received, not in the future.')
   if (!PAY_METHODS.includes(method)) go(path, 'error', 'Pick how it was paid.')
+  const storedMethod = account ? `${method} · ${account}` : method
   const ref = String(fd.get('reference') || '').trim().slice(0, 100)
-  const { data: st, error } = await db().rpc('record_payment', {
-    p_batch: batch.id, p_amount: amount, p_date: date, p_method: method, p_ref: ref, p_note: String(fd.get('note') || '').trim().slice(0, 300), p_by: me.full_name,
-  })
-  if (error) go(path, 'error', /Could not find the function|does not exist/.test(error.message) ? 'Run migrate-023.sql in Supabase first.' : error.message)
-  await logEvent(o.id, me, 'Payment received', `${batch.pi_no}: SAR ${money(amount)} · ${method}${ref ? ` · ${ref}` : ''} · ${st === 'PAID' ? 'paid in full' : 'part payment'}`)
+  const note = String(fd.get('note') || '').trim().slice(0, 300)
+
+  const batchId = String(fd.get('batch_id') || '').trim()
+  if (batchId) {
+    const batch = (o.batches || []).find((b) => String(b.id) === batchId)
+    if (!batch?.pi_no) go(path, 'error', 'Make the PI first: payments are recorded against it.')
+    const { data: st, error } = await db().rpc('record_payment', {
+      p_batch: batch.id, p_amount: amount, p_date: date, p_method: storedMethod, p_ref: ref, p_note: note, p_by: me.full_name,
+    })
+    if (error) go(path, 'error', /Could not find the function|does not exist/.test(error.message) ? 'Run migrate-023.sql in Supabase first.' : error.message)
+    await logEvent(o.id, me, 'Payment received', `${batch.pi_no}: SAR ${money(amount)} · ${storedMethod}${ref ? ` · ${ref}` : ''} · ${st === 'PAID' ? 'paid in full' : 'part payment'}`)
+    revalidatePath('/', 'layout')
+    go(path, 'ok', `SAR ${money(amount)} recorded against ${batch.pi_no}${st === 'PAID' ? ': paid in full.' : '.'}`)
+  }
+
+  const unpaid = (o.batches || [])
+    .filter((b) => b.pi_no && b.paid != null)
+    .sort((a, b) => (a.batch_no - b.batch_no) || (a.id - b.id))
+    .map((b) => ({ b, due: payState(invoiceTotal(b, o), b.paid).due }))
+    .filter((x) => x.due > 0.005)
+  if (!unpaid.length) go(path, 'error', 'Make the PI first: no unpaid invoice balance on this order.')
+
+  const totalDue = round2(unpaid.reduce((n, x) => n + x.due, 0))
+  if (amount > totalDue + 0.01) go(path, 'error', `That is more than the balance due (SAR ${money(totalDue)}).`)
+
+  const allocated = []
+  let remaining = amount
+  for (const { b, due } of unpaid) {
+    if (remaining <= 0.005) break
+    const take = round2(Math.min(remaining, due))
+    if (take <= 0) continue
+    const { error } = await db().rpc('record_payment', {
+      p_batch: b.id, p_amount: take, p_date: date, p_method: storedMethod, p_ref: ref, p_note: note, p_by: me.full_name,
+    })
+    if (error) go(path, 'error', /Could not find the function|does not exist/.test(error.message) ? 'Run migrate-023.sql in Supabase first.' : error.message)
+    allocated.push(`${b.pi_no}: SAR ${money(take)}`)
+    remaining = round2(remaining - take)
+  }
+
+  const left = round2(Math.max(0, totalDue - amount))
+  await logEvent(o.id, me, 'Payment received', `${o.quote_no}: SAR ${money(amount)} · ${storedMethod}${ref ? ` · ${ref}` : ''} (${allocated.join(', ')})`)
   revalidatePath('/', 'layout')
-  go(path, 'ok', `SAR ${money(amount)} recorded against ${batch.pi_no}${st === 'PAID' ? ': paid in full.' : '.'}`)
+  go(path, 'ok', `SAR ${money(amount)} recorded for ${o.quote_no}${left <= 0.005 ? ': paid in full.' : ` · SAR ${money(left)} left.`}`)
 }
 
 // Takes back a payment entered by mistake (accounts).

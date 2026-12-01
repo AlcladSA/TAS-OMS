@@ -150,6 +150,8 @@ export async function saveSettings(fd) {
     fg_link: fd.get('fg_link') === 'on',
     fg_store: str(fd, 'fg_store'),
     fg_auto_reserve: fd.get('fg_auto_reserve') === 'on',
+    payment_accounts: lines('payment_accounts'),
+    default_payment_account: str(fd, 'default_payment_account'),
     letterhead_v: cur.letterhead_v,
   }
   if (!data.company.NAME) go(P, 'error', 'Enter the company name.')

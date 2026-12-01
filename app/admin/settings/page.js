@@ -1,9 +1,9 @@
 import { requireRole } from '@/lib/server'
-import { getSettings } from '@/lib/settings'
+import { defaultPaymentAccountOf, getSettings, paymentAccountsOf } from '@/lib/settings'
 import { invMasters, storeLabel } from '@/lib/inventory'
 import { money } from '@/lib/tas'
 import { saveSettings } from '../actions'
-import { FileDrop, Submit, UnsavedGuard } from '../../ui'
+import { Combobox, FileDrop, Submit, UnsavedGuard } from '../../ui'
 import UsagePanel from './UsagePanel'
 import SettingsTabs from './SettingsTabs'
 
@@ -69,6 +69,28 @@ export default async function Settings() {
       content: (
         <div>
           <div className="fgrid-2">{BANK_FIELDS.map(field)}</div>
+          <div className="fg mt-16">
+            <label htmlFor="payment_accounts">Receiving accounts (for Record Payment, one per line)</label>
+            <textarea
+              id="payment_accounts"
+              name="payment_accounts"
+              rows={4}
+              defaultValue={paymentAccountsOf(s).join('\n')}
+              placeholder={'Alinma bank · SAR (68 2057 6816 8000)\nSNB · SAR (...)\nCash'}
+            />
+            <span className="hint">Accounts listed here appear in the Record Payment dropdown so accounts can choose which bank or cash account received each payment.</span>
+          </div>
+          <div className="fg mt-12">
+            <label htmlFor="default_payment_account">Default receiving account</label>
+            <Combobox
+              id="default_payment_account"
+              name="default_payment_account"
+              defaultValue={defaultPaymentAccountOf(s)}
+              wide
+              options={paymentAccountsOf(s)}
+            />
+            <span className="hint">Pre-selected automatically in Record Payment (users can also override or set their own default in the payment dialog).</span>
+          </div>
           {footerAction}
         </div>
       ),
@@ -176,10 +198,13 @@ export default async function Settings() {
             <div className="fgrid-2">
               <div className="fg">
                 <label htmlFor="fg_store">FG store orders ship from</label>
-                <select id="fg_store" name="fg_store" defaultValue={s.fg_store || ''}>
-                  <option value="">Not set</option>
-                  {fgStores.map((x) => <option key={x.id} value={x.code}>{storeLabel(x)}</option>)}
-                </select>
+                <Combobox
+                  id="fg_store"
+                  name="fg_store"
+                  defaultValue={s.fg_store || ''}
+                  placeholder="Not set"
+                  options={[{ value: '', label: 'Not set' }, ...fgStores.map((x) => ({ value: x.code, label: storeLabel(x) }))]}
+                />
                 <span className="hint">Production Floor and planning board display stock from this store; a DO deducts pieces from it.</span>
               </div>
               <div className="fg" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

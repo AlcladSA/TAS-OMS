@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { day, plural, qty } from '@/lib/tas'
+import { DocView } from '../../ui'
 
 export default function GRNTable({ rows = [], listParams = {}, term = '', show = 'pending' }) {
   const [expanded, setExpanded] = useState(() => new Set())
@@ -61,6 +62,7 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
           <th>Store</th>
           <th>Invoice</th>
           <th className="r">Lines</th>
+          <th>Document</th>
           <th>QC Status</th>
           <th className="r">Actions</th>
         </tr>
@@ -124,6 +126,14 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
                 </td>
                 <td data-label="Invoice">{g.invoice_no || <span className="muted">—</span>}</td>
                 <td className="num" data-label="Lines">{items.length}</td>
+                <td className="nowrap" data-label="Document">
+                  <DocView
+                    href={`/inventory/print?type=grn&id=${g.id}`}
+                    icon="ph-file-text"
+                    label={g.status === 'DONE' ? 'GRN & QC' : 'GRN slip'}
+                    title={`${g.grn_no} · Goods Receipt Note${g.status === 'DONE' ? ' & QC Report' : ''}`}
+                  />
+                </td>
                 <td className="nowrap" data-label="QC">
                   {g.status === 'DONE' ? (
                     <span className="badge b-ok">Done</span>
@@ -153,7 +163,7 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
               {/* ── Collapsible Items Table ── */}
               {isOpen && (
                 <tr className="expanded-row-details">
-                  <td colSpan={9} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
+                  <td colSpan={10} style={{ padding: '0 0 14px 0', background: 'var(--fill-2)', borderBottom: '1px solid var(--border)' }}>
                     <div
                       style={{
                         margin: '8px 16px 0',

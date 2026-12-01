@@ -18,28 +18,56 @@ const dateOf = (fd) => {
 const done = (path, msg) => redirect(`${path}${path.includes('?') ? '&' : '?'}ok=${encodeURIComponent(msg)}`)
 const err = (e) => ({ error: invError(e).replace('migrate-015', 'migrate-017') })
 
-// Planning board: one plan for a date + shift + line, from the qty_<fg item> inputs that are above 0.
+// Planning board: one production order per product, sharing date + shift + line when clubbed from To make.
 export async function createPlan(_prev, fd) {
   const me = await requireRole('manager')
   const date = dateOf(fd)
   if (!date) return { error: 'Pick the plan date.' }
-  if (!str(fd, 'line')) return { error: 'Pick the production line.' }
-  // row = one line per customer order (item_ / oi_ / qty_ / remark_<row>) or "stock"; one product per order.
-  const lines = fd.getAll('row').map((k) => ({
-    item: Number(fd.get(`item_${k}`)), qty: num(fd.get(`qty_${k}`)), order_item: Number(fd.get(`oi_${k}`)) || null, remark: str(fd, `remark_${k}`).slice(0, 60),
-  })).filter((l) => l.qty)
-  if (lines.some((l) => !(l.qty > 0) || !Number.isInteger(l.qty))) return { error: 'Pieces must be whole numbers above 0.' }
+  const lineId = Number(str(fd, 'line'))
+  if (!lineId) return { error: 'Pick the production line.' }
+  // row = one line per customer order (item_ / oi_ / qty_ / remark_<row>) or "stock_<id>".
+  const rawRows = fd.getAll('row').map((k) => ({
+    rawQty: String(fd.get(`qty_${k}`) ?? '').trim(),
+    item: Number(fd.get(`item_${k}`)),
+    qty: num(fd.get(`qty_${k}`)),
+    order_item: Number(fd.get(`oi_${k}`)) || null,
+    remark: str(fd, `remark_${k}`).slice(0, 60),
+  })).filter((l) => l.rawQty !== '' && l.qty !== 0)
+  if (rawRows.some((l) => !l.item || !(l.qty > 0) || !Number.isInteger(l.qty))) {
+    return { error: 'Pieces must be whole numbers above 0.' }
+  }
+  const lines = rawRows.map(({ rawQty: _, ...l }) => l)
   if (!lines.length) return { error: 'Enter the pieces to make on at least one line.' }
-  if (new Set(lines.map((l) => l.item)).size > 1) return { error: 'A production order makes one product: plan each product on its own order.' }
-  const { data: no, error } = await db().rpc('create_plan', {
-    p_head: { date, shift: str(fd, 'shift'), line: str(fd, 'line'), notes: str(fd, 'notes'), by: me.full_name }, p_lines: lines,
-  })
-  if (error) return err(error)
-  await logEvent(null, me, 'Production order created', `${no} · ${plural(lines.length, 'line')} · ${fmt(lines.reduce((n, l) => n + l.qty, 0))} pcs`)
+
+  const { data: wipLine } = await db().from('stores').select('id, type').eq('id', lineId).maybeSingle()
+  if (wipLine?.type !== 'WIP') return { error: 'Pick a production line (a WIP store).' }
+
+  // Group lines by fg_item_id: migrate-024 keeps one production order per product, sharing the same date/shift/line.
+  const groups = new Map()
+  for (const l of lines) {
+    if (!groups.has(l.item)) groups.set(l.item, [])
+    groups.get(l.item).push(l)
+  }
+
+  const head = { date, shift: str(fd, 'shift'), line: String(lineId), notes: str(fd, 'notes'), by: me.full_name }
+  const created = []
+  for (const itemLines of groups.values()) {
+    const { data: no, error } = await db().rpc('create_plan', { p_head: head, p_lines: itemLines })
+    if (error) {
+      const msg = err(error).error
+      return { error: created.length ? `Created ${created.join(', ')}, then stopped: ${msg}` : msg }
+    }
+    created.push(no)
+    await logEvent(null, me, 'Production order created', `${no} · ${plural(itemLines.length, 'line')} · ${fmt(itemLines.reduce((n, l) => n + l.qty, 0))} pcs`)
+  }
+
   revalidatePath('/', 'layout')
-  // Stay on To make, so the planner can work down the list; the new order waits for RM on Production orders.
+  // Stay on To make, so the planner can work down the list; the new order(s) wait for RM on Production orders.
   const back = str(fd, 'back').startsWith('/production') ? str(fd, 'back') : '/production?view=need'
-  done(back, `${no} created · it is waiting for RM on Production orders.`)
+  const msg = created.length === 1
+    ? `${created[0]} created · it is waiting for RM on Production orders.`
+    : `Production plan created (${created.join(', ')}) · waiting for RM on Production orders.`
+  done(back, msg)
 }
 
 // Production entry: rows item / plan_item / good_<i> / rejected_<i> / reason_<i>; RM consumption = system + actual + reason.

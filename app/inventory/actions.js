@@ -62,7 +62,7 @@ export async function createPO(_prev, fd) {
   if (error) return { error: invError(error) }
   const { data: po } = await db().from('purchase_orders').select('id, vendor_name').eq('po_no', no).single()
   await logEvent(null, me, 'PO created', `${no} · ${po.vendor_name} · ${plural(lines.length, 'line')}`)
-  done(`/inventory/po?view=${po.id}`, `${no} created. An admin approves it before goods can be received.`)
+  done('/inventory/po', `${no} created. An admin approves it before goods can be received.`)
 }
 
 // Approve / reject (admin) and close (admin or manager): only from the status each one expects.
@@ -115,7 +115,8 @@ export async function createGRN(_prev, fd) {
   if (error) return { error: invError(error) }
   const { data: g } = await db().from('grns').select('id, po:purchase_orders(po_no)').eq('grn_no', no).single()
   await logEvent(null, me, 'GRN created', `${no} · ${g.po.po_no} · ${plural(lines.length, 'line')}`)
-  const back = str(fd, 'back'); done(back ? `${back}?view_grn=${g.id}` : `/inventory/po?view_grn=${g.id}`, `${no} saved. Enter the QC result to put the accepted quantity into stock.`)
+  const back = str(fd, 'back')
+  done(back || '/inventory/po?tab=grn', `${no} saved. Enter the QC result to put the accepted quantity into stock.`)
 }
 
 export async function qcGRN(_prev, fd) {

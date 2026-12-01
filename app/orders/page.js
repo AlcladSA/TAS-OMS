@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { QUEUE_MINE, attachPayments, batchQueues, db, fetchOrder, filterOrders, findOrder, myWorkIds, orderCounts, orderHistory, requireRole } from '@/lib/server'
+import { defaultPaymentAccountOf, getSettings, paymentAccountsOf } from '@/lib/settings'
 import { can } from '@/lib/tas'
 import { IntentLink, LinkBusy } from '../ui'
 import OrdersView from './OrdersView'
@@ -75,12 +76,15 @@ export default async function Orders({ searchParams }) {
   let q = status === 'MINE' ? QUEUE_MINE(base, mine) : filterOrders(base, status, b)
   if (term) q = q.or(`quote_no.ilike.%${term}%,customer_name.ilike.%${term}%,doc_no.ilike.%${term}%`)
 
-  const [{ data: orders, error }, c, view, history] = await Promise.all([
+  const [{ data: orders, error }, c, view, history, s] = await Promise.all([
     q,
     countsPromise,
     viewPromise,
     historyPromise,
+    getSettings(),
   ])
+  const accounts = paymentAccountsOf(s)
+  const defaultAccount = defaultPaymentAccountOf(s)
   const countOf = (s) => (s === 'MINE' ? mine.length : c[s || 'ALL']) ?? 0
   const more = orders?.length > PAGE
   const rows = orders?.slice(0, PAGE)
@@ -248,6 +252,8 @@ export default async function Orders({ searchParams }) {
           term={term}
           sortHrefs={sortHrefs}
           SORTS={SORTS}
+          accounts={accounts}
+          defaultAccount={defaultAccount}
         />
         {(page > 1 || more) && (
           <div className="tbl-foot center">

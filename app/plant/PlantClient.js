@@ -11,7 +11,7 @@ import { ShipAction } from '../orders/OrderActions'
 // (one order per Delivery Order) without going to Orders.
 const TAB_NAMES = {
   make: 'To make',
-  open: 'Open',
+  open: 'To dispatch',
   ready: 'To ship',
   pending: 'Pending',
   partial: 'Partial',
@@ -19,7 +19,7 @@ const TAB_NAMES = {
 }
 
 // tabHref: each toggle's link, keeping the search (the empty state's "View To ship" uses it).
-export default function PlantClient({ rows, isOpen, here, tab = 'make', counts = {}, tabHref = {} }) {
+export default function PlantClient({ rows, isOpen, here, tab = 'open', counts = {}, tabHref = {} }) {
   const [selectedIds, setSelectedIds] = useState(() => new Set())
 
   // Lines that can still take ready pieces.

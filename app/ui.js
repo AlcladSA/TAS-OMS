@@ -7,7 +7,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   }
 }
 // Small interactive pieces shared by the server-rendered pages (FMS look & feel).
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { Children, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { createPortal, useFormStatus } from 'react-dom'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link, { useLinkStatus } from 'next/link'
@@ -1189,17 +1189,28 @@ export function DateRange({ from, to, children }) {
   )
 }
 
-export function FilterSelect({ children, onChange, ...props }) {
+export function FilterSelect({ children, onChange, name, value, defaultValue = '', className = '', placeholder }) {
+  const ref = useRef(null)
+  const opts = Children.toArray(children)
+    .filter((c) => c?.type === 'option')
+    .map((c) => ({
+      value: String(c.props.value ?? c.props.children ?? ''),
+      label: String(c.props.children ?? c.props.value ?? ''),
+    }))
   return (
-    <select
-      {...props}
-      onChange={(e) => {
-        onChange?.(e)
-        e.currentTarget.form?.requestSubmit()
-      }}
-    >
-      {children}
-    </select>
+    <span ref={ref} className={`flt-cb ${className}`}>
+      <Combobox
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        options={opts}
+        placeholder={placeholder || opts[0]?.label || 'Select…'}
+        onChange={(v, opt) => {
+          onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } }, opt)
+          setTimeout(() => ref.current?.closest('form')?.requestSubmit(), 0)
+        }}
+      />
+    </span>
   )
 }
 

@@ -47,6 +47,7 @@ const PAGES = [
   [/^\/inventory\/grn/, 'RM Purchase', 'Goods received: enter what came, then check it'],
   [/^\/inventory\/bom/, 'Settings', 'BOM & recipes: material use per M²'],
   [/^\/inventory\/issue/, 'RM & FG IMS', 'Outwards: raw material sent from a store to a line'],
+  [/^\/inventory\/inwards/, 'RM & FG IMS', 'RM inwards: raw material received into stores and lines'],
   [/^\/inventory\/adjust/, 'RM & FG IMS', 'Stock adjustments'],
   [/^\/inventory\/scrap/, 'RM & FG IMS', 'Rejects & scrap: strip, regrind and sell scrap'],
   [/^\/inventory/, 'RM & FG IMS', 'Raw material in each store and line'],
@@ -78,6 +79,7 @@ function getFallback(path) {
   if (path.startsWith('/inventory/grn/')) return '/inventory/po'
   if (path.startsWith('/admin/bom')) return '/admin/settings'
   if (path.startsWith('/inventory/bom')) return '/admin/bom'
+  if (path.startsWith('/inventory/inwards')) return '/inventory'
   if (path.startsWith('/inventory/issue/')) return '/inventory/issue'
   if (path.startsWith('/inventory/issue')) return '/inventory'
   if (path.startsWith('/inventory/adjust')) return '/inventory'

@@ -1690,6 +1690,7 @@ button.chip-link { border: 0; cursor: pointer; font-family: inherit; background:
   .tbl:not(.orders-tbl, .plant-tbl, .lines, .items-tbl, .master-tbl, .users-tbl, .activity-tbl, .mat-lines) td[colspan] { justify-content: center; text-align: center; }
   .tbl:not(.orders-tbl, .plant-tbl, .lines, .items-tbl, .master-tbl, .users-tbl, .activity-tbl, .mat-lines) td > :is(.row-acts, .docs) { justify-content: flex-end; flex-wrap: wrap; }
   .tbl:not(.orders-tbl, .plant-tbl, .lines, .items-tbl, .master-tbl, .users-tbl, .activity-tbl, .mat-lines) td :is(input, select) { width: 100%; }
+  .tbl:not(.orders-tbl, .plant-tbl, .lines, .items-tbl, .master-tbl, .users-tbl, .activity-tbl, .mat-lines) td.c-sel input[type="checkbox"] { width: 20px; height: 20px; }
   .tbl:not(.orders-tbl, .plant-tbl, .lines, .items-tbl, .master-tbl, .users-tbl, .activity-tbl, .mat-lines) tfoot { display: block; }
   .tbl:not(.orders-tbl, .plant-tbl, .lines, .items-tbl, .master-tbl, .users-tbl, .activity-tbl, .mat-lines) tfoot tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
   .tbl:not(.orders-tbl, .plant-tbl, .lines, .items-tbl, .master-tbl, .users-tbl, .activity-tbl, .mat-lines) tfoot td { border: 0; padding: 0; }
@@ -1890,13 +1891,15 @@ button.chip-link { border: 0; cursor: pointer; font-family: inherit; background:
   content: ""; display: inline-block; width: 12px; height: 12px; margin-left: 8px; vertical-align: -1px; border-radius: 50%;
   border: 2px solid var(--border2); border-top-color: var(--accent); animation: spin 0.7s linear infinite;
 }
-.plant-tbl .c-sel { width: 44px; text-align: center; }
+.tbl .c-sel { width: 44px; text-align: center; }
+.tbl .c-sel input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); vertical-align: middle; }
+.tbl tr.selected td { background-color: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+.orders-tbl .c-items { min-width: 150px; max-width: 240px; white-space: normal; }
 .plant-tbl .c-cust { min-width: 140px; max-width: 220px; white-space: normal; }
 .plant-tbl .c-desc { min-width: 220px; max-width: 380px; white-space: normal; }
 .plant-tbl .status-sel { max-width: 170px; }
 .plant-tbl .c-stock { white-space: nowrap; }
 .plant-stock-sub { display: none; }
-.plant-tbl tr.selected td { background-color: color-mix(in srgb, var(--accent) 6%, var(--card)); }
 .plant-tbl input[type="checkbox"] { width: 20px; height: 20px; }
 .mat-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .mat-sub { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
@@ -1997,6 +2000,8 @@ dialog.modal.closing::backdrop { animation: overlayOut var(--dur-exit) linear fo
 .lh-preview { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
 .flt-toggle, .flt-btn { display: none; }
 .flt-sel { width: 170px; padding: 8px 34px 8px 12px; background-color: var(--fill); border: 1px solid var(--border); border-radius: var(--r-ctl); font-size: 0.8125rem; font-weight: 500; color: var(--text); height: 38px; cursor: pointer; transition: border-color var(--dur-fast), background-color var(--dur-fast); }
+.flt-cb { display: inline-block; width: 170px; }
+.flt-cb .combobox-wrap { width: 100%; }
 .flt-sel:hover { background-color: var(--surface); border-color: var(--border2); }
 .flt-sel:focus { border-color: var(--accent); background-color: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .flt-date { width: 150px; }
@@ -2052,7 +2057,7 @@ dialog.modal.closing::backdrop { animation: overlayOut var(--dur-exit) linear fo
   .orders-tbl .c-tot { grid-area: total; text-align: right; }
   .orders-tbl .c-tot .cell-sub { display: none; }
   .orders-tbl .c-st { grid-area: st; justify-self: end; }
-  .orders-tbl :is(.c-docs, .c-date, .c-sp, .c-act) { display: none; }
+  .orders-tbl :is(.c-items, .c-prog, .c-docs, .c-date, .c-sp, .c-act) { display: none; }
   /* The order's next step, labelled, under the customer (only when there is one for this user) */
   .orders-tbl .c-act:has(.btn) { display: block; grid-area: act; margin-top: 6px; }
   .orders-tbl .c-act .row-acts { justify-content: flex-start; flex-wrap: wrap; }
@@ -2379,7 +2384,7 @@ dialog.modal .card .tbl-actions-bar { padding-left: 0; padding-right: 0; }
 /* Tablets and small laptops (sidebar as a rail): the least-needed columns step aside so tables fit
    without sideways scrolling. Everything stays in the row's dialog, the edit form and the CSV export. */
 @media (min-width: 769px) and (max-width: 1280px) {
-  .orders-tbl :is(.c-sp, .c-date) { display: none; }
+  .orders-tbl :is(.c-items, .c-sp, .c-date) { display: none; }
   .master-tbl :is(.c-type, .c-mobile, .c-kind, .c-min_level, .c-max_level, .c-width) { display: none; }
   .users-tbl :is(.c-user, .c-mobile) { display: none; }
   .master-tbl .c-address, .bom-tbl .c-skin { display: none; }
@@ -2683,6 +2688,12 @@ input.qc-ok {
   .tbl-filters > .flt-sel {
     height: 34px;
     padding: 0 32px 0 11px;
+    background-color: var(--surface);
+  }
+  .tbl-filters > .flt-cb .combobox-box {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
     background-color: var(--surface);
   }
   :is(.tbl-top, .tbl-filters) .tsearch {

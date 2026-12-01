@@ -1,15 +1,15 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
-import { PAY_METHODS, balanceOf, can, dispatchOpen, int, money, payState, readyOf, today, totals, describe } from '@/lib/tas'
+import { useEffect, useState } from 'react'
+import { PAY_METHODS, balanceOf, can, dispatchOpen, int, money, payState, readyOf, round2, today, totals, describe } from '@/lib/tas'
 import { decide, generateBatchDO, generateBatchPI, recordPayment, uploadTaxInvoice } from './actions'
-import { FileDrop, Modal, ModalFoot } from '../ui'
+import { Combobox, FileDrop, Modal, ModalFoot } from '../ui'
 
 // Order actions: Approve/Reject, Production Floor link, Ship (when ready; makes the DO), Make PI per batch, Tax Invoice.
 // Each button shows only to the roles the server lets press it.
 // A client component: each dialog is built in the browser when it opens, so a list of 100 orders sends their
 // data once instead of every row's dialogs as well. me: just { role }.
-export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, onAction }) {
+export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, accounts = [], defaultAccount = '', onAction }) {
   const approved = o.status === 'APPROVED'
   const size = sm ? ' btn-sm' : ''
   const t = totals(o.items, o.transport, o.vat_rate)
@@ -100,16 +100,15 @@ export default function OrderActions({ o, me, back, sm, openBatchPi, inDialog, o
         })
       })()}
 
-      {/* Payments: on a list row, the next step once every PI has its tax invoice; one button for the first PI with a
-          balance. In the order dialog each PI row has its own (inDialog). paid == null: migrate-023 not run yet. */}
-      {approved && can(me, 'accounts') && !inDialog && (() => {
+      {/* Payments: on a list row, one Record Payment button from the order's total balance (full in one go or partial).
+          In the order dialog footer, also shown when multiple PIs have a balance; each PI row keeps its own too. */}
+      {approved && can(me, 'accounts') && (() => {
         const bs = o.batches || []
         if (sm && (pendingPIBatches.length || bs.some((b) => b.pi_no && !b.tax_invoice_path))) return null
-        const unpaid = bs.filter((b) => b.pi_no && b.paid != null && payState(b.inv_total, b.paid).state !== 'PAID')
-        return unpaid.slice(0, sm ? 1 : unpaid.length).map((b) => (
-          <PaymentAction key={b.id} o={o} b={b} back={back} size={size}
-            label={`Record Payment${unpaid.length > 1 ? (sm ? ` (1/${unpaid.length})` : ` (${b.pi_no})`) : ''}`} />
-        ))
+        const billed = bs.filter((b) => b.pi_no && b.paid != null)
+        const unpaid = billed.filter((b) => payState(b.inv_total, b.paid).state !== 'PAID')
+        if (!unpaid.length || (inDialog && unpaid.length <= 1)) return null
+        return <PaymentAction o={o} batches={billed} accounts={accounts} defaultAccount={defaultAccount} back={back} size={size} label={sm ? 'PAY' : 'Record Payment'} />
       })()}
     </>
   )
@@ -334,23 +333,54 @@ export function TaxAction({ o, b, back, label, size = ' btn-sm' }) {
   )
 }
 
-// Record a payment received against one PI: amount (the balance by default), date, method, reference.
-// b: { id, pi_no, inv_total, paid } from actionData.
-export function PaymentAction({ o, b, back, label = 'Record Payment', size = ' btn-sm' }) {
-  const p = payState(b.inv_total, b.paid || 0)
-  const id = `pay-${b.id}`
+// Record a payment received: against order PI totals (batches) in one go or partial, or against one specific PI (b).
+export function PaymentAction({ o, b, batches, accounts = [], defaultAccount = '', back, label = 'Record Payment', size = ' btn-sm' }) {
+  const isOrder = Array.isArray(batches) && batches.length > 0
+  const list = isOrder ? batches : [b]
+  const states = list.map((x) => ({ x, ps: payState(x.inv_total, x.paid || 0) }))
+  const p = isOrder
+    ? {
+        total: round2(states.reduce((n, { ps }) => n + ps.total, 0)),
+        paid: round2(states.reduce((n, { ps }) => n + ps.paid, 0)),
+        due: round2(states.reduce((n, { ps }) => n + ps.due, 0)),
+      }
+    : states[0].ps
+  const unpaid = states.filter(({ ps }) => ps.due > 0.005)
+  const id = isOrder ? `pay-ord-${o.id}` : `pay-${b.id}`
+  const fallbackAcc = defaultAccount && accounts.includes(defaultAccount) ? defaultAccount : (accounts[0] || '')
+  const [account, setAccount] = useState(fallbackAcc)
+  const [savedDefault, setSavedDefault] = useState(fallbackAcc)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('tas_default_pay_account')
+      if (saved && accounts.includes(saved)) {
+        setAccount(saved)
+        setSavedDefault(saved)
+      }
+    } catch {}
+  }, [accounts])
+  const saveAsDefault = () => {
+    if (!account) return
+    setSavedDefault(account)
+    try { localStorage.setItem('tas_default_pay_account', account) } catch {}
+  }
   return (
-    <Modal title={`Payment for ${b.pi_no}`} icon="ph-money" label={label} btnIcon="ph-money" btnClass={`btn btn-success${size}`} size="small">
+    <Modal title={isOrder ? `Payment for ${o.quote_no}` : `Payment for ${b.pi_no}`} icon="ph-money" label={label} ariaLabel={`Record Payment · SAR ${money(p.due)} due`} btnIcon="ph-money" btnClass={`btn btn-success${size}`} size="large">
       <form action={recordPayment}>
         <input type="hidden" name="id" value={o.id} />
         <input type="hidden" name="back" value={back} />
-        <input type="hidden" name="batch_id" value={b.id} />
+        {!isOrder && b && <input type="hidden" name="batch_id" value={b.id} />}
         <div className="modal-body">
           <div className="sum" style={{ width: '100%', marginBottom: 14 }}>
-            <div>Invoice total <b>SAR {money(p.total)}</b></div>
+            <div>{isOrder ? 'Order invoiced total' : 'Invoice total'} <b>SAR {money(p.total)}</b></div>
             <div>Received so far <b>SAR {money(p.paid)}</b></div>
             <div className="grand">Balance <b>SAR {money(p.due)}</b></div>
           </div>
+          {isOrder && unpaid.length > 1 && (
+            <p className="muted text-xs mb-12">
+              Applies across {unpaid.length} PIs: {unpaid.map(({ x, ps }) => `${x.pi_no} (SAR ${money(ps.due)})`).join(' · ')}
+            </p>
+          )}
           <div className="fgrid-2">
             <div className="fg">
               <label htmlFor={`${id}-amount`}>Amount received (SAR) <span className="req">*</span></label>
@@ -362,18 +392,29 @@ export function PaymentAction({ o, b, back, label = 'Record Payment', size = ' b
             </div>
             <div className="fg">
               <label htmlFor={`${id}-method`}>Paid by <span className="req">*</span></label>
-              <select id={`${id}-method`} name="method" defaultValue={PAY_METHODS[0]} required>
-                {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
+              <Combobox id={`${id}-method`} name="method" defaultValue={PAY_METHODS[0]} required options={PAY_METHODS} />
+            </div>
+            <div className="fg">
+              <div className="d-flex ai-c jc-sb gap-8">
+                <label htmlFor={`${id}-account`}>Received into account <span className="req">*</span></label>
+                {accounts.length > 1 && (
+                  account === savedDefault ? (
+                    <span className="text-xs cg fw6"><i className="ph ph-check" /> Default</span>
+                  ) : (
+                    <button type="button" className="btn-link text-xs" onClick={saveAsDefault}>Set as default</button>
+                  )
+                )}
+              </div>
+              <Combobox id={`${id}-account`} name="account" value={account} onChange={setAccount} required wide options={accounts} />
             </div>
             <div className="fg">
               <label htmlFor={`${id}-ref`}>Reference</label>
               <input id={`${id}-ref`} name="reference" maxLength={100} placeholder="Bank ref, cheque no…" />
             </div>
-          </div>
-          <div className="fg mt-8">
-            <label htmlFor={`${id}-note`}>Note</label>
-            <input id={`${id}-note`} name="note" maxLength={300} placeholder="Optional" />
+            <div className="fg">
+              <label htmlFor={`${id}-note`}>Note</label>
+              <input id={`${id}-note`} name="note" maxLength={300} placeholder="Optional" />
+            </div>
           </div>
         </div>
         <ModalFoot label="Record Payment" icon="ph-check-circle" cls="btn-success" />

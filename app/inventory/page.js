@@ -54,14 +54,14 @@ export default async function Stock({ searchParams }) {
       )}
 
       <div className="card">
-        {/* Card Header: Outwards & Stock Actions */}
+        {/* Card Header: Inwards, Outwards & Stock Actions */}
         <div className="tbl-top">
           <div className="d-flex ai-c gap-8 f-wrap">
-            <IntentLink href="/inventory/issue" className="btn btn-ghost btn-sm">
-              <LinkBusy /><i className="ph ph-arrows-left-right" />Outwards
+            <IntentLink href="/inventory/inwards" className="btn btn-ghost btn-sm">
+              <LinkBusy /><i className="ph ph-sign-in" />Inwards
             </IntentLink>
-            <IntentLink href="/inventory/issue/new?back=/inventory" className="btn btn-ghost btn-sm">
-              <LinkBusy /><i className="ph ph-plus" />Add outwards
+            <IntentLink href="/inventory/issue" className="btn btn-ghost btn-sm">
+              <LinkBusy /><i className="ph ph-sign-out" />Outwards
             </IntentLink>
             <span className="badge b-none">{totalCount ?? rows.length} {(totalCount ?? rows.length) === 1 ? 'row' : 'rows'}</span>
           </div>

@@ -6,7 +6,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { colLabel as label, money } from '@/lib/tas'
 import { deleteMaster, loadMasterRows, saveMaster } from '../actions'
-import { LinkBusy, Modal, ModalFoot } from '../../ui'
+import { Combobox, LinkBusy, Modal, ModalFoot } from '../../ui'
 
 const WIDE = ['address', 'description']
 // Phone keyboards and browser checks for the contact fields.
@@ -30,10 +30,17 @@ export default function MasterFields({ cfg, row, people, lists }) {
               {isAutoCode && <span className="hint"> (auto-assigned)</span>}
             </label>
             {pick ? (
-              <select id={id} name={c} defaultValue={row ? row[c] ?? '' : cfg.defaults?.[c] ?? ''} required={req}>
-                <option value="">{req ? 'Select…' : '—'}</option>
-                {pick.map((v) => <option key={v} value={v}>{cfg.labels?.[c]?.[v] || v}</option>)}
-              </select>
+              <Combobox
+                id={id}
+                name={c}
+                defaultValue={row ? String(row[c] ?? '') : String(cfg.defaults?.[c] ?? '')}
+                required={req}
+                placeholder={req ? 'Select…' : '—'}
+                options={[
+                  ...(!req ? [{ value: '', label: '—' }] : []),
+                  ...pick.map((v) => ({ value: String(v), label: cfg.labels?.[c]?.[v] || String(v) })),
+                ]}
+              />
             ) : (
               <input id={id} name={c} defaultValue={row ? row[c] ?? '' : isAutoCode ? cfg.autoCode : cfg.defaults?.[c] ?? ''}
                 placeholder={isAutoCode ? cfg.autoCode : undefined} required={req}
@@ -46,10 +53,13 @@ export default function MasterFields({ cfg, row, people, lists }) {
       {people && (
         <div className="fg">
           <label htmlFor={`sp-${key}`}>Assigned salesperson</label>
-          <select id={`sp-${key}`} name="salesperson_id" defaultValue={row?.salesperson_id || ''}>
-            <option value="">Anyone</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-          </select>
+          <Combobox
+            id={`sp-${key}`}
+            name="salesperson_id"
+            defaultValue={row?.salesperson_id ? String(row.salesperson_id) : ''}
+            placeholder="Anyone"
+            options={[{ value: '', label: 'Anyone' }, ...people.map((p) => ({ value: String(p.id), label: p.full_name }))]}
+          />
         </div>
       )}
     </div>

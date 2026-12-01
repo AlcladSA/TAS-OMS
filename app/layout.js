@@ -86,7 +86,7 @@ export default async function RootLayout({ children }) {
           href: '/inventory',
           label: 'RM & FG IMS',
           icon: 'ph-warehouse',
-          match: ['/inventory', '/production/fg', '/inventory/issue', '/inventory/adjust', '/inventory/scrap'],
+          match: ['/inventory', '/production/fg', '/inventory/inwards', '/inventory/issue', '/inventory/adjust', '/inventory/scrap'],
         },
         ...(can(me, 'plant') ? [
           { section: 'Operations' },

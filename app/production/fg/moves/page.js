@@ -1,10 +1,9 @@
 import { db, requireRole } from '@/lib/server'
 import { invMasters, storeLabel } from '@/lib/inventory'
-import { fgAsMaterials, fgItems, prodMissing } from '@/lib/production'
+import { prodMissing } from '@/lib/production'
 import { day, money, qty, today } from '@/lib/tas'
 import { DateRange, FilterSelect, IntentLink, LinkBusy } from '../../../ui'
 import ProdTabs from '../../ProdTabs'
-import FgMoveModal from '../FgMoveModal'
 
 export const metadata = { title: 'FG Inwards & Outwards' }
 
@@ -39,16 +38,14 @@ export default async function FgMoves({ searchParams }) {
   if (dir === 'in') q = q.gt('qty', 0)
   if (dir === 'out') q = q.lt('qty', 0)
 
-  const [, missing, { stores }, items, { data: rawRows, error }] = await Promise.all([
+  const [, missing, { stores }, { data: rawRows, error }] = await Promise.all([
     requireRole('manager'),
     prodMissing(),
     invMasters(),
-    fgItems(),
     q,
   ])
 
   const fgStores = stores.filter((s) => s.type === 'FG')
-  const fgMaterials = fgAsMaterials(items)
   const t = term.toLowerCase()
   const rows = (rawRows || []).filter((r) =>
     !t || `${r.ref_no || ''} ${r.f?.code || ''} ${r.f?.color_name || ''} ${r.note || ''} ${r.by_name || ''} ${r.s?.name || ''}`.toLowerCase().includes(t)
@@ -64,7 +61,6 @@ export default async function FgMoves({ searchParams }) {
     const qs = new URLSearchParams(Object.entries(p).filter(([, v]) => v != null && v !== '')).toString()
     return `/production/fg/moves${qs ? `?${qs}` : ''}`
   }
-  const backUrl = href()
 
   const heading = dir === 'in' ? 'FG Inwards' : dir === 'out' ? 'FG Outwards' : 'FG Inwards & Outwards'
   const headIcon = dir === 'in' ? 'ph-sign-in' : dir === 'out' ? 'ph-sign-out' : 'ph-arrows-left-right'
@@ -95,23 +91,6 @@ export default async function FgMoves({ searchParams }) {
             {outPcs > 0 && (
               <span className="badge b-bad fw6">−{qty(outPcs)} pcs · {money(outM2)} M² out</span>
             )}
-          </div>
-
-          <div className="d-flex ai-c gap-8 f-wrap">
-            <FgMoveModal
-              kind="in"
-              fgStores={fgStores}
-              fgMaterials={fgMaterials}
-              back={backUrl}
-              btnClass={dir === 'in' ? 'btn btn-primary btn-sm' : undefined}
-            />
-            <FgMoveModal
-              kind="out"
-              fgStores={fgStores}
-              fgMaterials={fgMaterials}
-              back={backUrl}
-              btnClass={dir === 'out' ? 'btn btn-primary btn-sm' : undefined}
-            />
           </div>
         </div>
 
@@ -205,7 +184,7 @@ export default async function FgMoves({ searchParams }) {
             <div className="empty">
               <i className={`ph ${headIcon}`} />
               <h3>No {dir === 'in' ? 'inwards' : dir === 'out' ? 'outwards' : 'FG movements'} in this period</h3>
-              <p>Use + Add inward or + Add outward above, or adjust the date range and filters.</p>
+              <p>Try widening the date range or clearing filters.</p>
             </div>
           )}
         </div>

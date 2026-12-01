@@ -43,11 +43,9 @@ export default async function FGStock({ searchParams }) {
             <IntentLink href="/production/fg/moves?dir=in" className="btn btn-ghost btn-sm">
               <LinkBusy /><i className="ph ph-sign-in" />Inwards
             </IntentLink>
-            <FgMoveModal kind="in" fgStores={fgStores} fgMaterials={fgMaterials} />
             <IntentLink href="/production/fg/moves?dir=out" className="btn btn-ghost btn-sm">
               <LinkBusy /><i className="ph ph-sign-out" />Outwards
             </IntentLink>
-            <FgMoveModal kind="out" fgStores={fgStores} fgMaterials={fgMaterials} />
             <span className="badge b-none">{rows.length} {rows.length === 1 ? 'row' : 'rows'}</span>
             {rows.length > 0 && (
               <span className="badge b-blue fw6">
@@ -91,7 +89,7 @@ export default async function FGStock({ searchParams }) {
               </form>
             </Modal>
 
-            <FgMoveModal kind="adjust" fgStores={fgStores} fgMaterials={fgMaterials} />
+            <FgMoveModal fgStores={fgStores} fgMaterials={fgMaterials} />
           </div>
         </div>
 

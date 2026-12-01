@@ -8,11 +8,10 @@ export const metadata = { title: 'Dispatch Items' }
 
 // Dispatch Items (/dispatch; was /plant): every approved order line in 1 flat row.
 // The plant marks items ready (partial/full), sets plant status, and generates Delivery Orders.
-// Every open line is either still to make (nothing ready) or has pieces to ship, so three toggles cover it all.
-// The old ?tab=open / pending / partial links still filter (SHOWS), they just have no toggle.
+// Every open line (still to make or ready to ship) sits together under To dispatch; completed lines sit under Dispatched.
+// The old ?tab=make / ready / pending / partial links still filter (SHOWS) if opened directly.
 const TABS = {
-  make: { label: 'To make', icon: 'ph-hourglass' },
-  ready: { label: 'To ship', icon: 'ph-truck' },
+  open: { label: 'To dispatch', icon: 'ph-truck' },
   done: { label: 'Dispatched', icon: 'ph-check-circle' },
 }
 const ITEM = 'id, order_id, item_no, fg_item_id, brand, grade, color_code, color_name, core, width, length, thickness, description, qty, price, delivered_qty, ready_qty, dispatched_qty, balance_qty, production_status, coil_date'
@@ -31,7 +30,7 @@ const SHOWS = {
 
 export default async function Dispatch({ searchParams }) {
   const sp = await searchParams
-  const tab = SHOWS[sp.tab] ? sp.tab : 'make'
+  const tab = SHOWS[sp.tab] ? sp.tab : 'open'
   const term = String(sp.q || '').replace(/[,()*%]/g, '').trim()
 
   // Lines of approved orders; a short-closed order's balance will never ship, so its lines leave the plant's lists.
@@ -61,25 +60,25 @@ export default async function Dispatch({ searchParams }) {
     // Until migrate-014 runs: one count query per tab.
     ...(pc.error ? tabs.map((k) => SHOWS[k](lines('id, orders!inner(id)', { count: 'exact', head: true }, ids))) : []),
   ])
-  // plant_counts has open / ready / done (and older ones): To make = open lines with nothing ready.
+  // plant_counts has open / ready / done: To dispatch = all open lines (balance_qty > 0).
   const counts = pc.error ? Object.fromEntries(tabs.map((k, i) => [k, n[i].count ?? 0]))
-    : { make: (pc.data?.open ?? 0) - (pc.data?.ready ?? 0), ready: pc.data?.ready ?? 0, done: pc.data?.done ?? 0 }
+    : { open: pc.data?.open ?? 0, done: pc.data?.done ?? 0 }
   const error = found?.error || listError
 
   const href = (p) => `/dispatch${Object.keys(p).length ? `?${new URLSearchParams(p)}` : ''}`
-  const tabHref = (t) => href({ ...(t !== 'make' && { tab: t }), ...(term && { q: term }) })
-  const params = { ...(tab !== 'make' && { tab }), ...(term && { q: term }) }
+  const tabHref = (t) => href({ ...(t !== 'open' && { tab: t }), ...(term && { q: term }) })
+  const params = { ...(tab !== 'open' && { tab }), ...(term && { q: term }) }
   const here = href(params)
   const isOpen = tab !== 'done'
   const boss = ['admin', 'manager'].includes(me.role)
-  const exportParams = new URLSearchParams({ ...(tab !== 'make' ? { tab } : {}), ...(term ? { q: term } : {}) })
+  const exportParams = new URLSearchParams({ ...(tab !== 'open' ? { tab } : {}), ...(term ? { q: term } : {}) })
 
   return (
     <div className="card">
       <div className="tbl-top">
         <nav className="tabs tabs-dynamic mb-0" aria-label="Which lines">
             {Object.entries(TABS).map(([k, t]) => {
-              const isActive = tab === k
+              const isActive = tab === k || (k === 'open' && (tab === 'make' || tab === 'ready'))
               const count = counts[k] ?? 0
               return (
                 <IntentLink
@@ -100,7 +99,7 @@ export default async function Dispatch({ searchParams }) {
         </nav>
         <div className="tbl-filters">
           <form className="sw">
-            {tab !== 'make' && <input type="hidden" name="tab" value={tab} />}
+            {tab !== 'open' && <input type="hidden" name="tab" value={tab} />}
             <i className="ph ph-magnifying-glass" />
             <input className="tsearch" name="q" defaultValue={term} placeholder="Quote no, customer, material…" aria-label="Search order lines" />
           </form>
