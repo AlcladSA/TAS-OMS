@@ -790,7 +790,7 @@ button.tab { background: transparent; font: inherit; font-weight: 500; cursor: p
 /* Home: work on the left (waiting rows, recent orders), a narrow rail of plain count lists and activity on the right */
 .dash-grid { grid-template-columns: minmax(0, 1fr) 340px; }
 .dash-side { gap: 14px; }
-.dash-side > .card { height: auto; }
+.dash-grid .dash-side > .card { height: auto; flex: none; }
 .dash-card-head h2 { display: inline-flex; align-items: baseline; gap: 8px; }
 .dash-count { font-weight: 500; color: var(--sub); font-variant-numeric: tabular-nums; }
 .dash-todo-row { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--border); }
@@ -809,9 +809,20 @@ button.tab { background: transparent; font: inherit; font-weight: 500; cursor: p
 .dash-row-n { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
 .dash-row.has { font-weight: 600; }
 .dash-row.has .dash-row-n { color: var(--accentH); font-weight: 700; }
-.dash-activity-list .dash-activity-item { padding: 9px 18px; }
-.dash-act-by { flex-basis: 100%; }
-.dash-act-detail { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dash-activity-list .dash-activity-item { padding: 8px 18px; }
+.dash-act-by { margin-left: auto; white-space: nowrap; }
+/* Desktop: the whole home page fits the screen. Recent orders and activity share what is left and scroll inside their own cards. */
+@media (min-width: 1081px) and (min-height: 600px) {
+  .dash { height: 100%; min-height: 0; }
+  .dash-grid { flex: 1; min-height: 0; align-items: stretch; }
+  .dash-main, .dash-side { min-height: 0; }
+  .dash-side { overflow-y: auto; }
+  .dash-todo { flex: 0 1 auto; max-height: 45%; overflow-y: auto; }
+  .dash-fill { flex: 0 1 auto; min-height: 110px; display: flex; flex-direction: column; overflow: hidden; }
+  .dash-fill:last-child { flex: 1 1 0; }
+  .dash-fill > :is(.tbl-wrap, .dash-activity-list) { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
+  .dash-fill .tbl thead th { position: sticky; top: 0; z-index: 1; }
+}
 @media (max-width: 1080px) { .dash-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .dash-todo-amt { flex-direction: row; align-items: baseline; gap: 8px; }
