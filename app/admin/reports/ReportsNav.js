@@ -17,7 +17,7 @@ const GROUPS = [
   ]],
   ['Production', [
     ['/production/reports?tab=output', 'Output and yield', 'ph-chart-bar'],
-    ['/production/reports?tab=consumption', 'Day-wise consumption', 'ph-calendar'],
+    ['/production/reports?tab=consumption', 'Daily consumption', 'ph-calendar'],
     ['/production/reports?tab=variance', 'Consumption variance', 'ph-scales'],
     ['/production/reports?tab=scrap', 'Wastage and scrap', 'ph-recycle'],
   ]],

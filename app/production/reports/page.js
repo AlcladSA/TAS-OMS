@@ -254,7 +254,7 @@ export default async function Reports({ searchParams }) {
       <div className="reports-bar">
         <div>
           <h1 className="rpt-title">
-            {{ output: 'Output and yield', consumption: 'Day-wise consumption', variance: 'Consumption variance (BOM vs actual)', scrap: 'Wastage and scrap' }[subview] || 'Production report'}
+            {{ output: 'Output and yield', consumption: 'Daily consumption', variance: 'Consumption variance (BOM vs actual)', scrap: 'Wastage and scrap' }[subview] || 'Production report'}
             {subview === 'variance' && overThresholdCount > 0 && <span className="badge b-bad ml-6">{overThresholdCount} &gt;5%</span>}
           </h1>
           <div className="rpt-period">{from === to ? day(from) : `${day(from)} to ${day(to)}`}</div>
