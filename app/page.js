@@ -67,7 +67,7 @@ export default async function Dashboard() {
         <div>
           <h2 className="dash-hi">Good day, {me.full_name}</h2>
           <div className="dash-role-row">
-            <span className="dash-role">{me.role}</span>
+            <span className="dash-role">{me.role} · {day(new Date())}</span>
             {totalActionItems > 0 ? (
               <span className="badge b-warn ml-6">
                 <i className="ph ph-warning-circle" />
@@ -107,38 +107,42 @@ export default async function Dashboard() {
 
       <section className="card" aria-labelledby="h-todo">
         <div className="dash-card-head">
-          <h2 id="h-todo">Needs you{todo.length ? ` (${todo.length})` : ''}</h2>
+          <h2 id="h-todo"><i className="ph ph-bell-ringing" />Needs you{todo.length ? <span className="badge b-warn">{todo.length}</span> : null}</h2>
           <Link prefetch={false} href="/orders">All active orders ({c.ACTIVE || 0}) →</Link>
         </div>
         {todo.map((o) => (
           <div key={o.id} className="dash-todo-row">
+            <span className="dash-todo-ic" aria-hidden="true"><i className={`ph ${o.status === 'PENDING' ? 'ph-hourglass' : o.needPi ? 'ph-receipt' : 'ph-upload-simple'}`} /></span>
             <div className="dash-todo-main">
-              <Link prefetch={false} href={`/orders?view=${o.id}`} className="qno">{o.quote_no}</Link>
-              <span className="fw6"><CustName name={o.customer_name} /></span>
-              <span className="muted text-xs nowrap">SAR {money(o.total)} · {day(o.quote_date)}</span>
+              <div className="dash-todo-what">
+                {o.status === 'PENDING' ? 'Quote to approve' : o.needPi ? 'PI to make' : 'Tax invoice to upload'}
+                <Link prefetch={false} href={`/orders?view=${o.id}`} className="qno">{o.quote_no}</Link>
+              </div>
+              <div className="dash-todo-who"><CustName name={o.customer_name} /></div>
             </div>
-            <span className={`badge ${o.status === 'PENDING' ? 'b-PENDING' : 'b-warn'}`}>
-              {o.status === 'PENDING' ? STATUS.PENDING : o.needPi ? 'PI to make' : 'Tax invoice to upload'}
-            </span>
+            <div className="dash-todo-amt">
+              <span className="num fw7">SAR {money(o.total)}</span>
+              <span className="muted text-xs">{day(o.quote_date)}</span>
+            </div>
             <div className="dash-todo-acts">
               {o.status === 'PENDING' ? (
-                <OrderActions o={o} me={{ role: me.role }} back="/" sm />
+                <OrderActions o={o} me={{ role: me.role }} back="/" />
               ) : o.needPi ? (
-                <Link prefetch={false} href={`/orders?view=${o.id}&open_batch_pi=1`} className="btn btn-sm btn-success"><i className="ph ph-receipt" />Make PI</Link>
+                <Link prefetch={false} href={`/orders?view=${o.id}&open_batch_pi=1`} className="btn btn-success"><i className="ph ph-receipt" />Make PI</Link>
               ) : (
-                <Link prefetch={false} href={`/orders?view=${o.id}`} className="btn btn-sm btn-warn"><i className="ph ph-upload-simple" />Upload invoice</Link>
+                <Link prefetch={false} href={`/orders?view=${o.id}`} className="btn btn-warn"><i className="ph ph-upload-simple" />Upload invoice</Link>
               )}
             </div>
           </div>
         ))}
-        {!todo.length && <div className="dash-clear flat"><i className="ph ph-check-circle" />Nothing is waiting on you.</div>}
+        {!todo.length && <div className="dash-clear flat"><i className="ph ph-check-circle" />You&apos;re all caught up. Nothing is waiting on you.</div>}
       </section>
 
           <section className="dash-sec" aria-labelledby="h-pipe">
             <div className="dash-sec-head">
               <h2 id="h-pipe">Order pipeline</h2>
             </div>
-            <div className="dash-stat-grid slim">
+            <div className="dash-stat-grid slim flow">
               <Tile
                 href="/orders?status=PENDING"
                 icon="ph-hourglass"
@@ -218,7 +222,7 @@ export default async function Dashboard() {
 
           <section className="card" aria-labelledby="h-recent">
             <div className="dash-card-head">
-              <h2 id="h-recent">Recent orders</h2>
+              <h2 id="h-recent"><i className="ph ph-list-checks" />Recent orders</h2>
               <Link prefetch={false} href="/orders?show=all">All orders →</Link>
             </div>
             <div className="tbl-wrap">
@@ -280,7 +284,7 @@ export default async function Dashboard() {
         <div className="dash-side">
           <section className="card" aria-labelledby="h-act">
             <div className="dash-card-head">
-              <h2 id="h-act">Latest activity</h2>
+              <h2 id="h-act"><i className="ph ph-clock-counter-clockwise" />Latest activity</h2>
               {boss && <Link prefetch={false} href="/admin/activity">Full log →</Link>}
             </div>
             <div className="dash-activity-list">
@@ -289,17 +293,10 @@ export default async function Dashboard() {
                 const same = i > 0 && feed[i - 1].order_id === ev.order_id
                 return (
                   <div key={ev.id} className="dash-activity-item">
-                    {!same && (
-                      <div className="dash-act-head">
-                        {ev.order?.quote_no
-                          ? <Link prefetch={false} href={`/orders?view=${ev.order_id}`} className="qno fw7">{ev.order.quote_no}</Link>
-                          : <span className="muted text-xs">—</span>}
-                        <span className="muted text-xs">{day(ev.at)}</span>
-                      </div>
-                    )}
                     <div className="dash-act-acts">
-                      <span className="badge b-none">{ev.action}</span>
-                      <span className="text-xs muted">{ev.by_name || 'System'}</span>
+                      <span className="fw6 text-sm">{ev.action}</span>
+                      {!same && ev.order?.quote_no && <Link prefetch={false} href={`/orders?view=${ev.order_id}`} className="qno">{ev.order.quote_no}</Link>}
+                      <span className="text-xs muted dash-act-by">{ev.by_name || 'System'} · {day(ev.at)}</span>
                     </div>
                     {ev.detail && <p className="dash-act-detail" title={ev.detail}>{ev.detail}</p>}
                   </div>
