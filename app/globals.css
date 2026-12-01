@@ -174,8 +174,9 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sb-nav { padding: 20px 10px 10px; display: flex; flex-direction: column; gap: 2px; }
 .nsec-group { display: flex; flex-direction: column; gap: 2px; }
 /* Groups are split by a thin line; the section name stays only for screen readers. */
-.nsec { position: relative; height: 1px; margin: 8px 10px; background: var(--border); overflow: hidden; color: transparent; font-size: 0; user-select: none; }
-.nsec-group:first-child .nsec { display: none; }
+/* Group headers in the sidebar, the same small label as the report list; a hairline above every group but the first */
+.nsec { margin: 8px 10px 0; padding: 10px 2px 4px; border-top: 1px solid var(--border); font-size: 0.75rem; font-weight: 600; color: var(--muted); user-select: none; }
+.nsec-group:first-child .nsec { margin-top: 0; padding-top: 0; border-top: 0; }
 .nsec-items { display: flex; flex-direction: column; gap: 2px; }
 .ni {
   display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: var(--r-ctl); border: 1px solid transparent;
