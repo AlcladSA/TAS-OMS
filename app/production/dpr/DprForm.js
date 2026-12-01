@@ -364,7 +364,7 @@ export default function DprForm({
                 <span className="badge b-none">{rows.length}</span>
               </h2>
               <span className="muted text-xs">
-                Good pcs wait for FG QC · rejected pcs require a reason · <i className="ph ph-scissors" aria-hidden="true" /> adds rejects cut to another size
+                Good pcs wait for QC · rejected pcs require a reason · <i className="ph ph-scissors" aria-hidden="true" /> adds rejects cut to another size
               </span>
             </div>
             {pieceStats.totalPieces > 0 && (

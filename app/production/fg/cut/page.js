@@ -4,7 +4,6 @@ import { fgItems, prodMissing } from '@/lib/production'
 import { day, money, qty, today } from '@/lib/tas'
 import { cutFg } from '../../actions'
 import ProdTabs from '../../ProdTabs'
-import PageHelp from '../../../PageHelp'
 import CutForm from './CutForm'
 
 export const metadata = { title: 'Cut B-grade to Size' }
@@ -27,7 +26,6 @@ export default async function CutPage() {
   return (
     <>
       <ProdTabs tab="fg" missing={missing} />
-      <PageHelp page="fg-cut" />
       {error && <div className="banner error"><i className="ph ph-warning-circle" /><span>Run <b>migrate-028.sql</b> in Supabase first: B-grade can be cut to size from then on.</span></div>}
       <div className="card mb-16">
         <CutForm action={cutFg} stores={fgStores} sheets={sheets} widths={opt?.width || []} lengths={opt?.length || []} />

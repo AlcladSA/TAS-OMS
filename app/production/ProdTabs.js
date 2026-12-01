@@ -9,10 +9,10 @@ const PROD_ON = { '': '/production', dpr: '/production/dpr', qc: '/production/qc
 // which. Finished orders move to History.
 const JOB = {
   '/production?view=need': ['Plan', 'see what customer orders still need, and create a production order.'],
-  '/production': ['Issue RM', 'orders waiting for raw material. Once issued, an order moves to Production entries.'],
-  '/production/dpr': ['Enter output', 'orders on the line. Enter what each shift made; the good pieces then wait on FG QC.'],
+  '/production': ['Issue RM', 'orders waiting for raw material. Once issued, an order moves to On the line.'],
+  '/production/dpr': ['Enter output', 'orders on the line. Enter what each shift made; the good pieces then wait on QC.'],
   '/production/qc': ['Check pieces', 'pass, B-grade or reject the pieces waiting for QC; passed pieces go into FG stock.'],
-  '/production/history': ['History', 'finished production orders (done, closed or cancelled). Open one to see its RM issues, entries and QC.'],
+  '/production/history': ['Done', 'finished production orders (done, closed or cancelled). Open one to see its RM issues, entries and QC.'],
 }
 
 export default function ProdTabs({ tab, missing, on, counts }) {

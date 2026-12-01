@@ -4,11 +4,11 @@ import { IntentLink, LinkBusy } from './ui'
 const GROUPS = {
   // One row of tabs per area: the shift steps (enter output, then check pieces) are tabs of Production too.
   production: [
-    ['/production?view=need', 'To make', 'ph-list-checks'],
-    ['/production', 'Production orders', 'ph-factory'],
-    ['/production/dpr', 'Production entries', 'ph-clipboard-text'],
-    ['/production/qc', 'FG QC', 'ph-seal-check'],
-    ['/production/history', 'History', 'ph-clock-counter-clockwise'],
+    ['/production?view=need', '1. Plan', 'ph-list-checks'],
+    ['/production', '2. Issue RM', 'ph-factory'],
+    ['/production/dpr', '3. On the line', 'ph-clipboard-text'],
+    ['/production/qc', '4. QC', 'ph-seal-check'],
+    ['/production/history', 'Done', 'ph-clock-counter-clockwise'],
   ],
   stock: [
     ['/inventory', 'Raw material', 'ph-warehouse'],

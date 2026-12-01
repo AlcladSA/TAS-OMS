@@ -109,12 +109,9 @@ export default function GRNDialog({ grn, s, me, closeHref, checks = null, batche
       closeHref={closeHref}
     >
       <div className="no-print">
-        {/* ── Receipt Details Summary ── */}
+        {/* ── Receipt Details: one compact strip ── */}
         <div className="card mb-16">
-          <div className="tbl-top">
-            <h2 className="tbl-ttl"><i className="ph ph-info" />Receipt Details</h2>
-          </div>
-          <div className="fgrid-4" style={{ padding: '0 16px 16px' }}>
+          <div className="grn-facts">
             <div>
               <span className="muted text-xs">Receipt Date</span>
               <div className="fw6">{day(grn.grn_date)}</div>
@@ -129,7 +126,7 @@ export default function GRNDialog({ grn, s, me, closeHref, checks = null, batche
                 ) : '—'}
               </div>
             </div>
-            <div>
+            <div className="grn-facts-wide">
               <span className="muted text-xs">Vendor</span>
               <div className="fw6">{grn.po?.vendor_name || '—'}</div>
             </div>

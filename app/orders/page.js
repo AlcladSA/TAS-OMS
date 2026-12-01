@@ -5,7 +5,6 @@ import { defaultPaymentAccountOf, getSettings, paymentAccountsOf } from '@/lib/s
 import { can } from '@/lib/tas'
 import { IntentLink, LinkBusy } from '../ui'
 import OrdersView from './OrdersView'
-import PageHelp from '../PageHelp'
 import DriveSyncButton from '../DriveSyncButton'
 
 // Workflow pipeline stages:
@@ -114,7 +113,6 @@ export default async function Orders({ searchParams }) {
 
   return (
     <>
-      <PageHelp page="orders" />
       <div className="card">
         <div className="tbl-top">
           <nav className="tabs tabs-dynamic mb-0" aria-label="Which orders">

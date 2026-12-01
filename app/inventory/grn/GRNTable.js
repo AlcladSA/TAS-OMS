@@ -151,7 +151,7 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
                         className="btn btn-warn btn-sm"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <i className="ph ph-seal-check" />Check (QC)
+                        <i className="ph ph-seal-check" />QC
                       </Link>
                     ) : (
                       <span className="badge b-ok"><i className="ph ph-check" />Done</span>

@@ -122,7 +122,7 @@ export default async function Production({ searchParams }) {
         </div>
         <div className="tbl-wrap">
           <OrdersTable rows={list} act="rm" canAct={canPlan}
-            empty={['No orders waiting for RM', 'Create one from To make; orders already issued are on Production entries.']} />
+            empty={['No orders waiting for RM', 'Create one from Plan; orders already issued are on the line.']} />
         </div>
       </div>}
 

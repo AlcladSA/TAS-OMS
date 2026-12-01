@@ -1,5 +1,5 @@
 'use client'
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createQuote, updateOrder } from '../actions'
 import { calcM2, day, describe, lineTotal, money, plural, today, totals, vatPct } from '@/lib/tas'
@@ -7,7 +7,10 @@ import { Combobox, UnsavedGuard } from '../../ui'
 
 const PICKS = ['brand', 'color_code', 'grade', 'core', 'skin', 'width', 'length', 'thickness']
 const LABELS = { grade: 'Grade', core: 'Core', skin: 'Al skin', width: 'Width', length: 'Length', thickness: 'Thickness' }
-const blank = () => ({ brand: '', color_code: '', grade: '', core: '', skin: '', width: '', length: '', thickness: '', b_grade: false, qty: '', price: '' })
+// fg: the picked finished good; custom: the line is built field by field (FG not in the list). Neither is posted.
+const blank = () => ({ fg: '', custom: false, brand: '', color_code: '', grade: '', core: '', skin: '', width: '', length: '', thickness: '', b_grade: false, qty: '', price: '' })
+const str = (v) => (v == null ? '' : String(v))
+const fgName = (f) => (f.color_name && !f.code.includes(f.color_name) ? `${f.code} · ${f.color_name}` : f.code)
 
 // Read-only values are shown as text, so they don't look like fields you can type in.
 const Ro = ({ label, value, span2 }) => (
@@ -18,12 +21,15 @@ const INPUT_MODE = { width: 'numeric', length: 'numeric', thickness: 'decimal', 
 
 // New quotation, or (edit set) an admin correcting an existing order: edit = { id, quote_no, quote_date, vat_rate }.
 // Lines of an edited order carry id, plus min (already dispatched) and locked (on a DO, can't be removed).
-export default function QuoteForm({ customers, options, salespersons, me, initial, edit, exposure = {}, vatRate }) {
+export default function QuoteForm({ customers, options, fgs = [], salespersons, me, initial, edit, exposure = {}, vatRate }) {
   const [state, action, pending] = useActionState(edit ? updateOrder : createQuote, null)
   const [customerId, setCustomerId] = useState(initial?.customer_id || '')
   const [spId, setSpId] = useState(initial?.salesperson_id || String(me.id))
-  // Start with only 1 blank row by default, or existing lines if copying an earlier quote
-  const [lines, setLines] = useState(() => (initial?.lines?.length ? initial.lines : [blank()]))
+  // Start with only 1 blank row by default, or existing lines if copying an earlier quote (shown field by field).
+  // With no FG list (migrate-017 not run) every line is built field by field, as before.
+  const [lines, setLines] = useState(() => (initial?.lines?.length ? initial.lines.map((l) => ({ ...l, custom: true })) : [{ ...blank(), custom: !fgs.length }]))
+  const fgOptions = useMemo(() => fgs.map((f) => ({ value: String(f.id), label: fgName(f), badge: f.b_grade ? 'B-grade' : undefined })), [fgs])
+  const anyCustom = lines.some((l) => l.custom)
   const [transport, setTransport] = useState(initial?.transport || '0')
   const confirmRef = useRef(null)
   const formData = useRef(null)
@@ -59,9 +65,22 @@ export default function QuoteForm({ customers, options, salespersons, me, initia
     <input name={k} list={`opt-${k}`} value={lines[i][k]} inputMode={INPUT_MODE[k]} onChange={(e) => set(i, k, e.target.value)} aria-label={`${k.replace('_', ' ')} line ${i + 1}`} />
   )
 
+  // Picking an FG fills every attribute of the line from it.
+  const pickFg = (i, id) => {
+    const f = fgs.find((x) => String(x.id) === id)
+    setLines((ls) => ls.map((l, j) => (j !== i ? l : f
+      ? { ...l, fg: id, ...Object.fromEntries(PICKS.map((k) => [k, str(f[k])])), b_grade: !!f.b_grade }
+      : { ...l, fg: '', ...Object.fromEntries(PICKS.map((k) => [k, ''])), b_grade: false })))
+  }
+  // Customise keeps what the FG filled in, to change; back to the list clears it.
+  const setCustom = (i, on) => {
+    if (on) set(i, 'custom', true)
+    else setLines((ls) => ls.map((l, j) => (j === i ? { ...l, custom: false, fg: '', ...Object.fromEntries(PICKS.map((k) => [k, ''])), b_grade: false } : l)))
+  }
+
   const addRows = (count = 1) => {
     const n = Math.max(1, Math.min(Number(count) || 1, 50))
-    setLines((ls) => [...ls, ...Array.from({ length: n }, blank)])
+    setLines((ls) => [...ls, ...Array.from({ length: n }, () => ({ ...blank(), custom: !fgs.length }))])
   }
 
   // Browser validation passes first, then the FMS-style confirm dialog; a plain <form action>
@@ -196,8 +215,12 @@ export default function QuoteForm({ customers, options, salespersons, me, initia
           <table className="tbl lines">
             <thead>
               <tr>
-                <th>#</th><th>Brand</th><th>Color code</th><th>Grade</th><th>Core</th><th>Al skin</th>
-                <th>Width</th><th>Length</th><th>Thickness</th><th title="Sold from B-grade stock">B-grade</th><th>Qty (PCS)</th><th>Unit price</th><th className="r">Total M2</th><th className="r">Total (SAR)</th><th><span className="sr-only">Remove</span></th>
+                <th>#</th>
+                {anyCustom ? (
+                  <><th>Brand</th><th>Color code</th><th>Grade</th><th>Core</th><th>Al skin</th>
+                    <th>Width</th><th>Length</th><th>Thickness</th><th title="Sold from B-grade stock">B-grade</th></>
+                ) : <th colSpan={9}>Finished good</th>}
+                <th>Qty (PCS)</th><th>Unit price</th><th className="r">Total M2</th><th className="r">Total (SAR)</th><th><span className="sr-only">Remove</span></th>
               </tr>
             </thead>
             {lines.length === 0 ? (
@@ -211,14 +234,35 @@ export default function QuoteForm({ customers, options, salespersons, me, initia
                 <tbody key={i} className="qline">
                   <tr>
                     <td className="c-no muted"><span className="line-no"><span className="line-word">Line </span>{i + 1}</span><input type="hidden" name="line_id" value={l.id || ''} /></td>
-                    <td className="c-brand" data-label="Brand">{pick(i, 'brand')}</td>
-                    <td className="c-color_code" data-label="Color code">{pick(i, 'color_code')}</td>
-                    {PICKS.slice(2).map((k) => <td key={k} className={`c-${k}`} data-label={LABELS[k]}>{pick(i, k)}</td>)}
-                    <td className="c-bgrade" data-label="B-grade">
-                      <input type="hidden" name="b_grade" value={l.b_grade ? '1' : ''} />
-                      <input type="checkbox" checked={!!l.b_grade} onChange={(e) => set(i, 'b_grade', e.target.checked)} aria-label={`B-grade line ${i + 1}`}
-                        title="Sold from B-grade stock (QC B-grade pieces)" style={{ width: 18, height: 18 }} />
-                    </td>
+                    {l.custom ? (
+                      <>
+                        <td className="c-brand" data-label="Brand">{pick(i, 'brand')}</td>
+                        <td className="c-color_code" data-label="Color code">{pick(i, 'color_code')}</td>
+                        {PICKS.slice(2).map((k) => <td key={k} className={`c-${k}`} data-label={LABELS[k]}>{pick(i, k)}</td>)}
+                        <td className="c-bgrade" data-label="B-grade">
+                          <input type="hidden" name="b_grade" value={l.b_grade ? '1' : ''} />
+                          <input type="checkbox" checked={!!l.b_grade} onChange={(e) => set(i, 'b_grade', e.target.checked)} aria-label={`B-grade line ${i + 1}`}
+                            title="Sold from B-grade stock (QC B-grade pieces)" style={{ width: 18, height: 18 }} />
+                        </td>
+                      </>
+                    ) : (
+                      <td className="c-fg" colSpan={9} data-label="Finished good">
+                        {PICKS.map((k) => <input key={k} type="hidden" name={k} value={l[k]} />)}
+                        <input type="hidden" name="b_grade" value={l.b_grade ? '1' : ''} />
+                        <div className="fg-pick">
+                          <Combobox value={l.fg} onChange={(v) => pickFg(i, v || '')} placeholder="Search finished good by code or colour…" wide
+                            options={l.bOnly ? fgOptions.filter((o) => o.badge) : fgOptions} />
+                          <label className="fg-bonly" title="Show only B-grade finished goods">
+                            <input type="checkbox" checked={!!l.bOnly} aria-label={`Only B-grade, line ${i + 1}`}
+                              onChange={(e) => { const on = e.target.checked; set(i, 'bOnly', on); if (on && l.fg && !l.b_grade) pickFg(i, '') }} />
+                            B-grade
+                          </label>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCustom(i, true)}>
+                            <i className="ph ph-sliders-horizontal" />{l.fg ? 'Change details' : 'Customise'}
+                          </button>
+                        </div>
+                      </td>
+                    )}
                     <td className="c-qty" data-label="Qty (PCS)"><input name="qty" type="number" inputMode="numeric" min={l.min || 0} step="1" value={l.qty} title={l.min ? `${l.min} PCS already dispatched` : undefined} onChange={(e) => set(i, 'qty', e.target.value)} aria-label={`qty line ${i + 1}`} /></td>
                     <td className="c-price" data-label="Unit price"><input name="price" type="number" inputMode="decimal" min="0" step="0.01" value={l.price} onChange={(e) => set(i, 'price', e.target.value)} aria-label={`price line ${i + 1}`} /></td>
                     <td className="num c-m2" data-label="Total M2">{calc[i]?.m2 ? money(calc[i].m2) : <span className="muted">—</span>}</td>
@@ -238,7 +282,10 @@ export default function QuoteForm({ customers, options, salespersons, me, initia
                     <td colSpan={15}>
                       {calc[i]?.description
                         ? <><span className="doc-ref">{calc[i].description}</span>{!calc[i].description.includes(calc[i].color_name) && calc[i].color_name && <> · {calc[i].color_name}</>} · priced per {calc[i].m2 ? 'M2' : 'piece'}</>
-                        : <span className="muted">Pick a brand to build the material description.</span>}
+                        : <span className="muted">{l.custom ? 'Pick a brand to build the material description.' : 'Pick a finished good from the list, or press Customise if it isn’t there.'}</span>}
+                      {fgs.length > 0 && l.custom && (
+                        <button type="button" className="btn-link text-xs ml-8" onClick={() => setCustom(i, false)}><i className="ph ph-list-magnifying-glass" />Pick from FG list</button>
+                      )}
                     </td>
                   </tr>
                 </tbody>

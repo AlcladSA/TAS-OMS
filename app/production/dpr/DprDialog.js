@@ -28,7 +28,7 @@ export default function DprDialog({ dpr, used, wastage = [], s, closeHref, insp 
       {open > 0 && (
         // Pieces are checked on FG QC only; this just takes you there (filtered to its production order).
         <Link prefetch={false} href={dpr.plan ? `/production/qc?plan=${dpr.plan.id}` : '/production/qc'} className="btn btn-success">
-          <i className="ph ph-seal-check" />Check on FG QC
+          <i className="ph ph-seal-check" />Check on QC
         </Link>
       )}
       {dpr.plan && (

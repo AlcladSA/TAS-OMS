@@ -9,7 +9,7 @@ import { qcProduction } from '../actions'
 import ProdTabs from '../ProdTabs'
 import QcCheckForm from './QcCheckForm'
 
-export const metadata = { title: 'FG QC' }
+export const metadata = { title: 'QC' }
 
 // FG QC: only the lots (one product of one DPR) waiting to be checked, each with Check: a pop-up with that DPR's line
 // inspection readings (FM/09, for reference), the FM/09 final tests and the decision (pass / B-grade / reject, with a
@@ -87,7 +87,7 @@ export default async function FgQc({ searchParams }) {
               </tbody>
             </table>
           ) : (
-            <div className="empty"><i className="ph ph-seal-check" /><h3>Nothing waiting to be checked</h3><p>Lots appear here once a shift&apos;s output is entered on Production entries.</p></div>
+            <div className="empty"><i className="ph ph-seal-check" /><h3>Nothing waiting to be checked</h3><p>Lots appear here once a shift&apos;s output is entered in the On the line tab.</p></div>
           )}
         </div>
       </div>
@@ -97,7 +97,7 @@ export default async function FgQc({ searchParams }) {
         const outCount = outOf(checking, readings)
         const fin = finalOf(checking)
         return (
-          <RouteDialog icon="ph-seal-check" title={`FG QC · ${checking.p.dpr_no} · ${checking.f?.code}`} closeHref={listHref}>
+          <RouteDialog icon="ph-seal-check" title={`QC · ${checking.p.dpr_no} · ${checking.f?.code}`} closeHref={listHref}>
             <div className="qc-lot-bar">
               <div className="qc-lot-meta">
                 {checking.f?.color_name && <span className="fw6">{checking.f.color_name}</span>}

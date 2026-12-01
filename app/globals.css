@@ -328,14 +328,32 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* Ship (truck + pieces): one width for 8 to 999 pieces so the numbers line up down the Actions column. */
 .ship-btn { min-width: 64px; font-variant-numeric: tabular-nums; }
 /* GRN QC (migrate-030): one block per received line, its batch rows below; red = out of spec. */
+/* RM stock: a row's batches open underneath it (app/inventory/StockRow.js). */
+.batch-box { margin-top: 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-ctl); overflow: hidden; }
+.batch-box .tbl :is(th, td):first-child { padding-left: 14px; }
+.batch-note { margin: 0; padding: 6px 14px 8px; }
 .qc-line { border-top: 1px solid var(--border); }
-.qc-line-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px 6px; }
+.qc-line-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 16px 6px; }
 .qc-tbl th { white-space: nowrap; vertical-align: bottom; }
 .qc-tbl td { vertical-align: middle; }
 .qc-tbl .qc-col, .qc-tbl td:nth-child(n+4) { min-width: 180px; }
 .qc-tbl td:nth-child(n+4) :is(input) { width: 100%; }
 .qc-spec-cell { max-width: 220px; color: var(--sub); }
 .qc-tbl tr.qc-sep td { border-top: 2px solid var(--border); }
+.tbl.qc-tbl tr.qc-grp td { background: var(--fill); font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sub); padding-top: 5px; padding-bottom: 5px; }
+.qc-tbl tr.qc-grp i { margin-right: 6px; }
+/* Compact: short rows and 32px fields, so a whole inspection format fits on screen. */
+.tbl.qc-tbl :is(th, td) { padding-top: 5px; padding-bottom: 5px; font-size: 0.8125rem; }
+.qc-tbl input:not([type="checkbox"]) { height: 32px; min-height: 32px; padding: 0 10px; }
+.qc-tbl .combobox-box { min-height: 32px; }
+.qc-tbl .qc-pf .btn { min-height: 28px; padding: 2px 10px; }
+.qc-steps { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 18px; counter-reset: s; }
+.qc-steps li { counter-increment: s; }
+.qc-steps li::before { content: counter(s) ". "; }
+.grn-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 20px; padding: 10px 16px; }
+.grn-facts > div { min-width: 0; }
+.grn-facts-wide { grid-column: span 2; }
+@media (max-width: 640px) { .grn-facts-wide { grid-column: 1 / -1; } }
 .qc-spec { display: block; font-weight: 500; font-size: 0.6875rem; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .qc-pf { display: inline-flex; gap: 4px; }
 input.qc-bad { border-color: var(--btn-bad) !important; background: color-mix(in srgb, var(--btn-bad) 10%, transparent); color: var(--btn-bad); font-weight: 600; }
@@ -847,9 +865,10 @@ table { width: 100%; border-collapse: collapse; }
 
 /* Totals summary */
 .sum { width: 340px; max-width: 100%; margin-left: auto; display: flex; flex-direction: column; gap: 8px; }
-.sum > div { display: flex; justify-content: space-between; align-items: center; gap: 24px; font-size: 0.8125rem; color: var(--sub); }
+/* Every row is inset like .grand, so all figures share one right edge; the input sits out by its own padding. */
+.sum > div { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 0 14px; font-size: 0.8125rem; color: var(--sub); }
 .sum > div b { color: var(--text); font-weight: 700; }
-.sum input { width: 140px; text-align: right; padding: 7px 10px; }
+.sum input { width: 140px; text-align: right; padding: 7px 10px; margin-right: -10px; }
 .sum .grand { margin-top: 4px; padding: 12px 14px; border-radius: 12px; background: var(--fill); color: var(--text); font-weight: 700; font-size: 0.9375rem; }
 .sum .grand b { color: var(--text); font-weight: 700; font-size: 1rem; }
 
@@ -1325,24 +1344,6 @@ dialog.modal > :is(form, .modal-form) { display: flex; flex-direction: column; m
 .doc .sign .low { padding-top: 40px; font-size: 9px; }
 .doc footer { margin-top: 14px; border-top: 6px solid #ff0000; padding-top: 6px; text-align: center; color: #002060; font-size: 11px; }
 
-/* Store / production pages: "what this page is for" box with numbered steps (app/PageHelp.js) */
-.page-help { display: flex; gap: 14px; align-items: flex-start; padding: 14px 18px; margin-bottom: 18px; border-radius: var(--r); background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow-1); }
-.page-help-ic { font-size: 1.75rem; color: var(--sub); flex-shrink: 0; }
-.page-help p { margin: 2px 0 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.45; }
-.page-help ol { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 10px 0 0; padding: 0; list-style: none; counter-reset: step; }
-.page-help li { counter-increment: step; display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--sub); }
-.page-help li::before { content: counter(step); display: inline-grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; background: var(--fill); color: var(--text); font-size: 0.75rem; font-weight: 700; }
-.page-help-txt { flex: 1; min-width: 0; }
-.page-help-x { flex-shrink: 0; }
-.page-help { box-shadow: none; }
-.help-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 4px 0; border: 0; background: none; font: 600 0.8125rem var(--font-ui); color: var(--link); cursor: pointer; }
-@media (max-width: 768px) {
-  .page-help { flex-wrap: wrap; padding: 12px 14px; }
-  .page-help-ic { display: none; }
-  .page-help ol { flex-direction: column; gap: 6px; }
-  .page-help li { font-size: 0.875rem; }
-  .page-help-x { margin-left: auto; }
-}
 
 .more-sec { padding: 12px 12px 4px; font-size: 0.75rem; font-weight: 700; color: var(--muted); letter-spacing: 1.2px; text-transform: uppercase; }
 
@@ -1573,7 +1574,6 @@ button.chip-link { border: 0; cursor: pointer; font-family: inherit; background:
     print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   body:has(dialog[open]) .content > *:not(dialog[open]),
-  body:has(dialog[open]) .page-help,
   body:has(dialog[open]) .card:not(dialog[open] .card) {
     display: none !important;
   }
@@ -1917,6 +1917,12 @@ button.chip-link { border: 0; cursor: pointer; font-family: inherit; background:
 .tbl.lines :is(.c-width, .c-length, .c-qty) input { width: 64px; }
 .tbl.lines :is(.c-skin, .c-thickness) input { width: 54px; }
 .tbl.lines .c-price input { width: 76px; }
+.tbl.lines .c-fg { min-width: 360px; }
+.fg-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fg-pick > :first-child { flex: 1 1 260px; min-width: 0; }
+.fg-bonly { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.tbl.lines .fg-bonly input { width: 18px; height: 18px; padding: 0; }
+.fg-pick .btn { white-space: nowrap; }
 .tbl.lines th { padding-left: 4px; padding-right: 4px; }
 .tbl.lines :is(.c-m2, .c-total) { white-space: nowrap; }
 .tbl.lines .qline tr:first-child td { border-bottom: 0; padding-bottom: 2px; }
@@ -1939,6 +1945,7 @@ button.chip-link { border: 0; cursor: pointer; font-family: inherit; background:
   .tbl.lines .line-word { display: inline; }
   .tbl.lines .c-del { grid-row: 1; grid-column: 4 / -1; justify-self: end; }
   .tbl.lines :is(.c-brand, .c-color_code, .c-qty, .c-price, .c-m2, .c-total) { grid-column: span 3; }
+  .tbl.lines .c-fg { grid-column: 1 / -1; min-width: 0; }
   .tbl.lines :is(.c-grade, .c-core, .c-skin, .c-width, .c-length, .c-thickness) { grid-column: span 2; }
   .tbl.lines .c-total { text-align: right; font-size: 1rem; }
   .tbl.lines :is(.c-brand, .c-color_code, .c-grade, .c-core, .c-skin, .c-width, .c-length, .c-thickness, .c-qty, .c-price) input { width: 100%; min-height: 44px; font-size: 1rem; }

@@ -65,8 +65,8 @@ export async function createPlan(_prev, fd) {
   // Stay on To make, so the planner can work down the list; the new order(s) wait for RM on Production orders.
   const back = str(fd, 'back').startsWith('/production') ? str(fd, 'back') : '/production?view=need'
   const msg = created.length === 1
-    ? `${created[0]} created · it is waiting for RM on Production orders.`
-    : `Production plan created (${created.join(', ')}) · waiting for RM on Production orders.`
+    ? `${created[0]} created · it is waiting on Issue RM.`
+    : `Production plan created (${created.join(', ')}) · waiting on Issue RM.`
   done(back, msg)
 }
 
@@ -192,8 +192,8 @@ export async function createProduction(_prev, fd) {
   const good = items.reduce((n, r) => n + r.good, 0)
   const scrapKg = wastage.reduce((n, w) => n + w.actual_kg, 0)
   await logEvent(null, me, 'Production entered', `${no} · ${fmt(good)} good, ${fmt(items.reduce((n, r) => n + r.rejected, 0))} rejected pcs${scrapKg ? ` · ${fmt(scrapKg)} kg scrap to the Scrap store` : ''}`)
-  if (str(fd, 'back').startsWith('/production/dpr')) done(str(fd, 'back'), `${no} saved · ${fmt(good)} good pcs now wait on FG QC.`)
-  done(`/production/dpr?view=${p.id}`, `${no} saved. The good pieces now wait for FG QC.`)
+  if (str(fd, 'back').startsWith('/production/dpr')) done(str(fd, 'back'), `${no} saved · ${fmt(good)} good pcs now wait on QC.`)
+  done(`/production/dpr?view=${p.id}`, `${no} saved. The good pieces now wait for QC.`)
 }
 
 // FG QC rows: row = production_items id; pass_ / b_ / reject_ / reason_. Rows left blank are skipped.
@@ -446,9 +446,9 @@ export async function autoIssuePlan(planId, fd) {
   }
   if (error) go(back, 'error', `Issue failed: ${invError(error)}`)
   await release(planId, pendingNote(fd))
-  if (no === 'ALREADY_STOCKED') go(okTo, 'ok', `The line already has the raw material for ${plan.plan_no}: it's on Production entries now.`)
+  if (no === 'ALREADY_STOCKED') go(okTo, 'ok', `The line already has the raw material for ${plan.plan_no}: it's on the line now.`)
   await logEvent(null, me, 'Material issued', `${no} · to ${plan.line?.name} for ${plan.plan_no}${pendingNote(fd) ? ` · ${pendingNote(fd)}` : ''}`)
-  go(okTo, 'ok', `${no}: raw material issued to ${plan.line?.name}. ${plan.plan_no} is on Production entries now.`)
+  go(okTo, 'ok', `${no}: raw material issued to ${plan.line?.name}. ${plan.plan_no} is on the line now.`)
 }
 
 // "Issue what's available" leaves material still to come; it's noted on the order.

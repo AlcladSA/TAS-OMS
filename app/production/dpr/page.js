@@ -14,7 +14,7 @@ export async function generateMetadata({ searchParams }) {
     const { data } = await db().from('productions').select('dpr_no').eq('id', sp.view).maybeSingle()
     if (data?.dpr_no) return { title: { absolute: data.dpr_no } }
   }
-  return { title: 'Production entries' }
+  return { title: 'On the line' }
 }
 
 // Production entries: only the production orders on the line (RM issued, pieces still to make), each with Enter
@@ -75,7 +75,7 @@ export default async function Dprs({ searchParams }) {
         </div>
         <div className="tbl-wrap">
           <OrdersTable rows={list} act="output"
-            empty={['No orders on the line', 'Orders appear here once their raw material is issued on Production orders.']} />
+            empty={['No orders on the line', 'Orders appear here once their raw material is issued on Issue RM.']} />
         </div>
       </div>
 

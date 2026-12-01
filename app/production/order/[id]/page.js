@@ -166,7 +166,7 @@ export default async function ProductionOrder({ params }) {
           <div className="tbl-top">
             <div>
               <h2 className="tbl-ttl"><i className="ph ph-factory" />Step: output · {qty(left)} pcs still to make</h2>
-              <span className="muted text-sm">Each shift&apos;s output is entered on Production entries.</span>
+              <span className="muted text-sm">Each shift&apos;s output is entered in the On the line tab.</span>
             </div>
           </div>
         </div>
@@ -179,7 +179,7 @@ export default async function ProductionOrder({ params }) {
           <div className="tbl-top">
             <div>
               <h2 className="tbl-ttl"><i className="ph ph-seal-check" />Step: QC · {qty(waitingQc.reduce((n, x) => n + Number(x.good_qty || 0), 0))} pcs waiting</h2>
-              <span className="muted text-sm">From {[...new Set(waitingQc.map((x) => x.d?.dpr_no).filter(Boolean))].join(', ')}. Pass, B-grade or reject them on FG QC.</span>
+              <span className="muted text-sm">From {[...new Set(waitingQc.map((x) => x.d?.dpr_no).filter(Boolean))].join(', ')}. Pass, B-grade or reject them on QC.</span>
             </div>
           </div>
         </div>

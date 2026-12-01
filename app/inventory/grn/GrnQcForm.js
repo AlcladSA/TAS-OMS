@@ -33,9 +33,11 @@ export default function GrnQcForm({ action, grnId, storeName, items, checks, for
       <div className="tbl-top">
         <div>
           <h2 className="tbl-ttl"><i className="ph ph-seal-check" />Check the goods</h2>
-          <span className="muted text-sm d-block mt-2">
-            Assign each line to its batches (a new batch, or one received before), fill the inspection format, and enter what failed. The rest goes into {storeName}; rejected quantity goes back on the PO as pending. Red = out of spec.
-          </span>
+          <ol className="qc-steps muted text-sm">
+            <li><b>Batch details</b>: batch no and quantity (Assign batch to split a line)</li>
+            <li><b>Inspection checks</b>: fill the format; red = out of spec</li>
+            <li><b>Result</b>: rejected qty goes back on the PO, the rest into {storeName}</li>
+          </ol>
         </div>
       </div>
 
@@ -57,7 +59,7 @@ export default function GrnQcForm({ action, grnId, storeName, items, checks, for
                 </span>
               </div>
               <div className="d-flex ai-c gap-10">
-                <span className={`text-sm${off ? ' red fw6' : ' muted'}`} role="status">
+                <span className={`badge ${off ? 'b-bad' : 'b-ok'}`} role="status">
                   Assigned {fmt(total)} / {fmt(i.qty)} {i.m?.uom}{off ? ' — must match' : ' ✓'}
                 </span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows((r) => ({ ...r, [i.id]: [...r[i.id], row(left ? String(+left.toFixed(4)) : '')] }))}>
@@ -88,8 +90,9 @@ export default function GrnQcForm({ action, grnId, storeName, items, checks, for
                   </tr>
                 </thead>
                 <tbody>
+                  <tr className="qc-grp"><td colSpan={3 + rows[i.id].length}><i className="ph ph-barcode" />Batch details</td></tr>
                   <tr>
-                    <td className="fw6">Batch number</td><td className="muted">Type</td><td className="muted text-xs">Type it, or pick an earlier batch; blank = auto no</td>
+                    <td className="fw6">Batch number</td><td className="muted">Type</td><td className="muted text-xs">Pick an earlier batch or type one; blank = auto no</td>
                     {rows[i.id].map((b, n) => (
                       <td key={b.key}>
                         <input value={b.batch_no} list={listId} placeholder="Batch no" aria-label={`Batch number, batch ${n + 1}`} className="caps-input"
@@ -114,6 +117,7 @@ export default function GrnQcForm({ action, grnId, storeName, items, checks, for
                       <td key={b.key}><input type="number" inputMode="decimal" step="any" min={0.001} required value={b.qty} onChange={(e) => set(i.id, b.key, 'qty', e.target.value)} aria-label={`Quantity, batch ${n + 1}`} /></td>
                     ))}
                   </tr>
+                  {cs.length > 0 && <tr className="qc-grp"><td colSpan={3 + rows[i.id].length}><i className="ph ph-list-checks" />Inspection checks <span className="badge b-none">{cs.length}</span></td></tr>}
                   {cs.map((c) => (
                     <tr key={c.code}>
                       <td>{c.name}{c.unit ? <span className="muted"> ({c.unit})</span> : ''}</td>
@@ -146,7 +150,8 @@ export default function GrnQcForm({ action, grnId, storeName, items, checks, for
                       })}
                     </tr>
                   ))}
-                  <tr className="qc-sep">
+                  <tr className="qc-grp"><td colSpan={3 + rows[i.id].length}><i className="ph ph-flag-checkered" />Result</td></tr>
+                  <tr>
                     <td className="fw6">Rejected qty ({i.m?.uom})</td><td /><td className="muted text-xs">Rest goes into stock</td>
                     {rows[i.id].map((b, n) => (
                       <td key={b.key}><input type="number" inputMode="decimal" step="any" min={0} max={b.qty || undefined} value={b.rejected} placeholder="0"

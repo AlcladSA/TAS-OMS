@@ -1214,31 +1214,3 @@ export function FilterSelect({ children, onChange, name, value, defaultValue = '
   )
 }
 
-// "What is this page for" box. Got it folds it to one link, remembered in this browser per page.
-export function HelpBox({ id, icon, text, steps }) {
-  const [open, setOpen] = useState(true)
-  useEffect(() => {
-    try { if (localStorage.getItem(`help:${id}`) === '0') setOpen(false) } catch {}
-  }, [id])
-  const set = (v) => {
-    setOpen(v)
-    try { localStorage.setItem(`help:${id}`, v ? '1' : '0') } catch {}
-  }
-  if (!open) {
-    return (
-      <button type="button" className="help-link" onClick={() => set(true)}>
-        <i className="ph ph-question" />How this page works
-      </button>
-    )
-  }
-  return (
-    <div className="page-help">
-      <i className={`ph ${icon} page-help-ic`} aria-hidden="true" />
-      <div className="page-help-txt">
-        <p>{text}</p>
-        {steps && <ol>{steps.map((s) => <li key={s}>{s}</li>)}</ol>}
-      </div>
-      <button type="button" className="btn btn-ghost btn-sm page-help-x" onClick={() => set(false)}>Got it</button>
-    </div>
-  )
-}

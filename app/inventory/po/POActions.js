@@ -146,7 +146,7 @@ export default function POActions({ po, me, back, receiveHref, qcHref }) {
           title={`GRN ${pendingQC.grn_no} waiting for QC inspection`}
         >
           <i className="ph ph-seal-check" />
-          <span>Check (QC)</span>
+          <span>QC</span>
         </Link>
       )}
 

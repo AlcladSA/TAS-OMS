@@ -3,7 +3,7 @@ import { prodMissing, prodOrders, prodTabCounts } from '@/lib/production'
 import ProdTabs from '../ProdTabs'
 import OrdersTable from '../OrdersTable'
 
-export const metadata = { title: 'Production history' }
+export const metadata = { title: 'Done' }
 
 // History: the production orders that are finished (done, closed short or cancelled), newest first. Open one to see
 // its RM issues, production entries (DPRs) and QC.
