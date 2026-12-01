@@ -2642,8 +2642,10 @@ input.qc-ok {
   .qc-tbl .qc-pf .btn, .btn-caret { min-width: 44px; min-height: 44px; }
   .qc-tbl input:not([type="checkbox"]), .qc-tbl .combobox-box { min-height: 44px; }
   /* Short text links: a 44px tap area that doesn't move the layout (phone cards keep the quote no compact) */
-  .dash-sec-head > a, .dash-card-head > a, .rpt-head > a, a.qno { position: relative; }
-  .dash-sec-head > a::before, .dash-card-head > a::before, .rpt-head > a::before, a.qno::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
+  .dash-sec-head > a, .dash-card-head > a, .rpt-head > a, a.qno, .chip-link { position: relative; }
+  /* The Docs chip keeps its small pill; the 44px goes into the invisible tap area below */
+  .chip-link { min-height: 0; }
+  .dash-sec-head > a::before, .dash-card-head > a::before, .rpt-head > a::before, a.qno::before, .chip-link::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
   .btn-xs { min-width: 44px; min-height: 44px; justify-content: center; }
   /* Icons grow with the 44px controls, otherwise they look lost inside them */
   :is(.btn-sm, .btn-xs, .btn-ic, .btn-caret, .btn-link, .act-icon-btn, .order-act-btn, .logout-btn, .pw-eye, .toast-x, .combobox-clear, .vchip-x) i, .btn.btn-sm.ic-only i { font-size: 1.25rem; }
