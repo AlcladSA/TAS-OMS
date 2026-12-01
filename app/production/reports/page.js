@@ -253,32 +253,10 @@ export default async function Reports({ searchParams }) {
       {/* ── Sub Navigation Tabs ── */}
       <div className="card" style={{ marginBottom: 12, padding: '10px 16px' }}>
         <div className="d-flex jc-sb ai-c f-wrap gap-12">
-          <nav className="tabs tabs-dynamic m-0" aria-label="Report Views">
-            <IntentLink href={baseHref({ tab: 'output' })} className={`tab${subview === 'output' ? ' on' : ''}`}>
-              <LinkBusy />
-              <i className="ph ph-chart-bar" />
-              <span>Output &amp; Yield</span>
-            </IntentLink>
-
-            <IntentLink href={baseHref({ tab: 'consumption' })} className={`tab${subview === 'consumption' ? ' on' : ''}`}>
-              <LinkBusy />
-              <i className="ph ph-calendar" />
-              <span>Day-wise Consumption</span>
-            </IntentLink>
-
-            <IntentLink href={baseHref({ tab: 'variance' })} className={`tab${subview === 'variance' ? ' on' : ''}`}>
-              <LinkBusy />
-              <i className="ph ph-scales" />
-              <span>Consumption Variance (BOM vs Actual)</span>
-              {overThresholdCount > 0 && <span className="badge b-bad">{overThresholdCount} &gt;5%</span>}
-            </IntentLink>
-
-            <IntentLink href={baseHref({ tab: 'scrap' })} className={`tab${subview === 'scrap' ? ' on' : ''}`}>
-              <LinkBusy />
-              <i className="ph ph-recycle" />
-              <span>Wastage &amp; Scrap</span>
-            </IntentLink>
-          </nav>
+          <h1 className="rpt-title">
+            {{ output: 'Output and yield', consumption: 'Day-wise consumption', variance: 'Consumption variance (BOM vs actual)', scrap: 'Wastage and scrap' }[subview] || 'Production report'}
+            {subview === 'variance' && overThresholdCount > 0 && <span className="badge b-bad ml-6">{overThresholdCount} &gt;5%</span>}
+          </h1>
 
           <form className="page-head" action="/production/reports" style={{ margin: 0, padding: 0 }}>
             <input type="hidden" name="tab" value={subview} />

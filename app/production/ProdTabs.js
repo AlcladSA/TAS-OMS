@@ -24,14 +24,8 @@ export default function ProdTabs({ tab, missing, on, counts }) {
     )
   }
   if (tab === 'reports') {
-    return (
-      <>
-        <div className="tabs-bar" data-prod="1">
-          <PageTabs group="reports" on="/production/reports" label="Reports" />
-        </div>
-        <PageHelp page={PAGE[tab]} missing={missing} migration="migrate-017.sql" />
-      </>
-    )
+    // The report list beside the page (reports layout) picks the report; no tabs here.
+    return <PageHelp page={PAGE[tab]} missing={missing} migration="migrate-017.sql" />
   }
   const lit = on || PROD_ON[tab] || '/production'
   const job = JOB[lit]

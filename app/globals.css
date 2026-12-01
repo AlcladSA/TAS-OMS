@@ -1998,9 +1998,6 @@ dialog.modal.closing::backdrop { animation: overlayOut var(--dur-exit) linear fo
 .chart-area { fill: color-mix(in srgb, var(--link) 12%, transparent); }
 .chart-dot { fill: var(--surface); stroke: var(--link); stroke-width: 2; }
 .chart-empty { padding: 18px 0; text-align: center; }
-.dash-stat-cmp { font-size: 0.75rem; margin-top: 3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-stat-cmp.up { color: var(--green); }
-.dash-stat-cmp.down { color: var(--red); }
 
 /* ── 27. Phones (and phones held sideways) ── */
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
@@ -2709,4 +2706,29 @@ input.qc-ok {
     border: 1px solid var(--border);
     background: var(--surface);
   }
+}
+
+/* Reports: the list of reports on the left, the chosen report on the right */
+.rpt-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.rpt-body { min-width: 0; }
+.rpt-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; padding: 12px 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow-1); }
+.rpt-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.rpt-nav h2 { font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0 10px 4px; }
+.rpt-nav a { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 0.8125rem; color: var(--text); text-decoration: none !important; }
+.rpt-nav a:hover { background: var(--fill-2); }
+.rpt-nav a.on { background: var(--fill); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+.rpt-title { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.01em; display: inline-flex; align-items: center; margin: 0; }
+.rpt-body tfoot td { border-top: 2px solid var(--border2); background: var(--fill-2); }
+@media (any-pointer: coarse) { .rpt-nav a { min-height: 44px; } }
+@media (max-width: 900px) {
+  .rpt-shell { grid-template-columns: 1fr; gap: 12px; }
+  .rpt-nav { position: static; flex-direction: row; gap: 4px; padding: 6px; overflow-x: auto; scrollbar-width: none; }
+  .rpt-nav-group { flex-direction: row; align-items: center; flex: none; }
+  .rpt-nav h2 { display: none; }
+  .rpt-nav a { white-space: nowrap; }
+  .rpt-nav a.on { box-shadow: inset 0 -3px 0 var(--accent); }
+  /* The totals row of a register on a phone card: label, note and amount on one wrapped line */
+  .rpt-body tfoot tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .rpt-body tfoot td { border: 0; background: none; padding: 0; width: auto; white-space: nowrap; }
+  .rpt-body tfoot td:last-child { margin-left: auto; }
 }
