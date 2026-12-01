@@ -1058,7 +1058,7 @@ dialog.modal > :is(form, .modal-form) { display: flex; flex-direction: column; m
   margin: 0 !important;
 }
 /* 34px square wins over the footer's own button sizing (phone footers stretch .btn), hence !important. */
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .foot-acts-left .btn { min-width: 44px; min-height: 44px; }
   .order-act-btn { width: 44px !important; min-width: 44px !important; height: 44px !important; }
 }
@@ -1218,7 +1218,8 @@ dialog.modal > :is(form, .modal-form) { display: flex; flex-direction: column; m
 }
 
 /* Touch screens: every control gets a 44px target */
-@media (pointer: coarse) {
+/* any-pointer: touch PCs whose main pointer is a mouse also get 44px controls */
+@media (any-pointer: coarse) {
   .btn-sm, .btn-ic, .logout-btn, .act-icon-btn, .btn-link, .pw-eye, .toast-x, .combobox-clear, .status-sel { min-height: 44px; min-width: 44px; }
   .chip-link, button.doc-no, .tbl .qno { min-height: 44px; display: inline-flex; align-items: center; }
   input[type="checkbox"] { width: 24px; height: 24px; }
@@ -2110,7 +2111,7 @@ dialog.modal.closing::backdrop { animation: overlayOut var(--dur-exit) linear fo
 }
 
 /* ── 28. Touch: 44 px targets with room between them ── */
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, .combobox-box, .combobox-display, .combobox-search-input { min-height: 44px; }
   .plant-tbl input[type="checkbox"] { width: 24px; height: 24px; }
   .vchip-x { min-width: 44px; min-height: 44px; }
@@ -2366,6 +2367,9 @@ dialog.modal .card .tbl-actions-bar { padding-left: 0; padding-right: 0; }
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
+/* Keyboard: light up the whole row while its expand arrow has focus, so the target is easy to find */
+.tbl tbody tr.clickable:has(.btn-caret:focus-visible) td { background-color: var(--card); background-image: linear-gradient(var(--fill-2), var(--fill-2)); }
+.tbl tbody tr.clickable:has(.btn-caret:focus-visible) td:first-child { box-shadow: inset 3px 0 0 var(--ring); }
 .btn-caret i {
   font-size: 0.875rem;
   line-height: 1;
@@ -2589,7 +2593,7 @@ input.qc-ok {
 @media (max-width: 900px) {
   .qc-dec-grid { grid-template-columns: 1fr; }
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .qc-insp-grid .qc-pf, .qc-insp-grid .qc-pf .btn { height: auto; min-height: 44px; }
   /* After the 28px / 32px compact QC rules and the 24px caret, which the general touch rule lost to. */
   .qc-tbl .qc-pf .btn, .btn-caret { min-width: 44px; min-height: 44px; }
