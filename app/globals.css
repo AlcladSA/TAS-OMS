@@ -171,7 +171,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sb-brand:active .sb-logo { transform: scale(0.92); }
 .sb-name { font-size: 0.875rem; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; line-height: 1.3; }
 .sb-sub { font-size: 0.75rem; color: var(--muted); font-weight: 500; white-space: nowrap; line-height: 1.3; }
-.sb-nav { padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 2px; }
+.sb-nav { padding: 20px 10px 10px; display: flex; flex-direction: column; gap: 2px; }
 .nsec-group { display: flex; flex-direction: column; gap: 2px; }
 /* Groups are split by a thin line; the section name stays only for screen readers. */
 .nsec { position: relative; height: 1px; margin: 8px 10px; background: var(--border); overflow: hidden; color: transparent; font-size: 0; user-select: none; }
@@ -2602,6 +2602,8 @@ input.qc-ok {
   .dash-sec-head > a, .dash-card-head > a, .rpt-head > a, a.qno { position: relative; }
   .dash-sec-head > a::before, .dash-card-head > a::before, .rpt-head > a::before, a.qno::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
   .btn-xs { min-width: 44px; min-height: 44px; justify-content: center; }
+  /* Icons grow with the 44px controls, otherwise they look lost inside them */
+  :is(.btn-sm, .btn-xs, .btn-ic, .btn-caret, .btn-link, .act-icon-btn, .order-act-btn, .logout-btn, .pw-eye, .toast-x, .combobox-clear, .vchip-x) i, .btn.btn-sm.ic-only i { font-size: 1.25rem; }
 }
 
 /* Uniform 34px desktop toolbar controls across table headers & filter bars */
