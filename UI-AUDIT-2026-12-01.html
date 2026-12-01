@@ -92,7 +92,7 @@ a { color: var(--accent); }
     <div class="card">
       <span class="eyebrow">Findings</span>
       <div class="big">21<small> of 23 fixed</small></div>
-      <div class="counts"><span class="pill ok">3 of 3 P1</span><span class="pill ok">11 of 11 P2</span><span class="pill ok">7 of 9 P3</span><span class="pill p3">2 P3 kept</span></div>
+      <div class="counts"><span class="pill ok">3 of 3 P1</span><span class="pill ok">11 of 11 P2</span><span class="pill ok">9 of 9 P3</span></div>
     </div>
   </section>
 
@@ -115,10 +115,10 @@ a { color: var(--accent); }
       <li><span class="pill ok">Fixed</span> On a phone, a few stand-alone links were under 44 px tall: "All active orders →", "Full log →", the report links, the dashboard "View" button and the quote number links. They now have a 44 px tap area that doesn't move the layout. Taps 16 px above and below the text land on the link, except directly below "All active orders →", where the next tile starts.</li>
       <li><span class="pill ok">Fixed</span> The "Fill all pending" button in the New GRN popup used the icon <code>ph-check-double</code>, which isn't in the app's icon font, so no icon showed. It now uses <code>ph-list-checks</code>. The popup itself was not opened to look at it.</li>
     </ul>
-    <h3>Still open: 2 items kept as planned (P3)</h3>
+    <h3>Fixed later the same day (2 P3)</h3>
     <ul class="list">
-      <li><span class="pill p3">P3 · kept</span> Secondary buttons are 28 px on desktop. Left as planned.</li>
-      <li><span class="pill p3">P3 · kept</span> Stock and PO rows expand from the arrow only for keyboard users. Left as planned.</li>
+      <li><span class="pill ok">P3 · fixed</span> Small buttons and inputs are now 44 px on any device with a touch screen, including touch PCs used with a mouse. On a PC without a touch screen they stay 28 px.</li>
+      <li><span class="pill ok">P3 · fixed</span> When a row&rsquo;s expand arrow has keyboard focus, the whole row is highlighted with a bar on its left edge.</li>
     </ul>
     <h3>Not checked with real data</h3>
     <p>The queues are empty since the data reset, so these fixes were confirmed in the code only: the FM-09 delete confirmation, the GRN QC touch sizes, the red over-5% badges and the over-budget row tints. The New customer popup was tested up to the "Discard what you typed?" question; no customer was saved.</p>
