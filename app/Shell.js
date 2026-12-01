@@ -348,7 +348,7 @@ export default function Shell({ me, nav, settings, logout, children }) {
       <aside className="sb" aria-label="Main navigation" style={{ '--tabs': tabs }}>
         <button type="button" className="sb-brand" onClick={toggleSb} aria-label="Collapse or expand the sidebar">
           {/* Same mark as the favicon (app/icon.svg) */}
-          <div className="sb-logo"><LogoMark fill="var(--on-accent)" cut="var(--accent)" /></div>
+          <div className="sb-logo"><LogoMark /></div>
           <div>
             <div className="sb-name">TAS OS</div>
             <div className="sb-sub">TAS International Mfg.</div>

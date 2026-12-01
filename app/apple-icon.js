@@ -8,8 +8,8 @@ export const contentType = 'image/png'
 export default function AppleIcon() {
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#D70015' }}>
-        <LogoMark width="136" height="60" cut="#D70015" />
+      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff' }}>
+        <LogoMark width="150" height="89" />
       </div>
     ),
     size,

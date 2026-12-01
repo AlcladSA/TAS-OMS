@@ -36,7 +36,7 @@ export default async function LoginPage({ searchParams }) {
       <div className="login-box">
         <div className="login-logo">
           {/* Same mark as the sidebar and the favicon */}
-          <div className="logo-ic"><LogoMark fill="var(--on-accent)" cut="var(--accent)" /></div>
+          <div className="logo-ic"><LogoMark /></div>
           <div>
             <h1>TAS OS</h1>
             <p>TAS International Manufacturing Co.</p>
