@@ -20,19 +20,18 @@ export default async function Dispatch({ searchParams }) {
 
       <div className="stats">
         {[
-          ['ph-truck', 'ca', d.rows.length, 'Delivery orders'],
-          ['ph-package', 'ct', int(d.pcs), 'PCS on DOs'],
-          ['ph-ruler', 'ct', money(d.m2), 'M2 on DOs'],
-          ['ph-timer', 'ca', d.toDo ?? '—', 'Days to first DO'],
-          ['ph-receipt', 'co', d.toPi ?? '—', 'Days DO → PI'],
-          ['ph-hourglass', d.noPi ? 'cr' : 'cg', d.noPi, 'DOs without PI'],
-        ].map(([ic, cls, n, l]) => (
-          <div key={l} className="stat"><i className={`ph ${ic} stat-ic ${cls}`} /><div className={`stat-n ${cls}`}>{n}</div><div className="stat-l">{l}</div></div>
+          ['', d.rows.length, 'Delivery orders'],
+          ['', int(d.pcs), 'Pieces on DOs'],
+          ['', money(d.m2), 'M² on DOs'],
+          ['', d.toDo ?? '—', 'Days, approval to first DO'],
+          ['', d.toPi ?? '—', 'Days, DO to PI'],
+          [d.noPi ? 'cr' : '', d.noPi, 'DOs without a PI'],
+        ].map(([cls, n, l]) => (
+          <div key={l} className="stat"><div className={`stat-n ${cls}`}>{n}</div><div className="stat-l">{l}</div></div>
         ))}
       </div>
 
       <div className="card">
-        <div className="tbl-top"><h2 className="tbl-ttl"><i className="ph ph-truck" />Delivery orders <span className="badge b-none">{d.rows.length}</span></h2></div>
         <div className="tbl-wrap">
           <table className="tbl dispatch-tbl">
             <thead>

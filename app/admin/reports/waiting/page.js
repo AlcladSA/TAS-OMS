@@ -20,7 +20,7 @@ export default async function Waiting({ searchParams }) {
       <ReportsHead tab="waiting" p={p} periodless />
 
       <div className="card">
-        <div className="tbl-top"><h2 className="tbl-ttl"><i className="ph ph-clock" />Summary <span className="hint">— days since the previous step finished</span></h2></div>
+        <div className="tbl-top"><h2 className="tbl-ttl">Summary <span className="hint">days since the previous step finished</span></h2></div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Queue</th><th>With</th><th className="r">Total</th><th className="r">0–2 days</th><th className="r">3–7 days</th><th className="r">Over 7 days</th></tr></thead>

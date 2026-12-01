@@ -1,6 +1,6 @@
 import { IntentLink, LinkBusy } from './ui'
 
-// Pages that share one sidebar link (Production, Stock, Reports) show these tabs at the top. on: the lit tab's href.
+// Pages that share one sidebar link (Production, Stock) show these tabs at the top. on: the lit tab's href.
 const GROUPS = {
   // One row of tabs per area: the shift steps (enter output, then check pieces) are tabs of Production too.
   production: [
@@ -14,10 +14,6 @@ const GROUPS = {
     ['/inventory', 'Raw material', 'ph-warehouse'],
     ['/production/fg', 'Finished goods', 'ph-stack'],
     ['/inventory/scrap', 'Rejects & scrap', 'ph-recycle'],
-  ],
-  reports: [
-    ['/admin/reports', 'Sales', 'ph-chart-bar'],
-    ['/production/reports', 'Production', 'ph-chart-line-up'],
   ],
 }
 

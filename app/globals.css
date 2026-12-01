@@ -174,8 +174,9 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sb-nav { padding: 20px 10px 10px; display: flex; flex-direction: column; gap: 2px; }
 .nsec-group { display: flex; flex-direction: column; gap: 2px; }
 /* Groups are split by a thin line; the section name stays only for screen readers. */
-.nsec { position: relative; height: 1px; margin: 8px 10px; background: var(--border); overflow: hidden; color: transparent; font-size: 0; user-select: none; }
-.nsec-group:first-child .nsec { display: none; }
+/* Group headers in the sidebar, the same small label as the report list; a hairline above every group but the first */
+.nsec { margin: 8px 10px 0; padding: 10px 2px 4px; border-top: 1px solid var(--border); font-size: 0.75rem; font-weight: 600; color: var(--muted); user-select: none; }
+.nsec-group:first-child .nsec { margin-top: 0; padding-top: 0; border-top: 0; }
 .nsec-items { display: flex; flex-direction: column; gap: 2px; }
 .ni {
   display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: var(--r-ctl); border: 1px solid transparent;
@@ -786,8 +787,51 @@ button.tab { background: transparent; font: inherit; font-weight: 500; cursor: p
 .dash-stat-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 
 /* Dashboard 2-column Command Center */
-.dash-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr); gap: 16px; align-items: stretch; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+/* Home: work on the left (waiting rows, recent orders), a narrow rail of plain count lists and activity on the right */
+.dash-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+.dash-side { gap: 14px; }
+.dash-grid .dash-side > .card { height: auto; flex: none; }
+.dash-card-head h2 { display: inline-flex; align-items: baseline; gap: 8px; }
+.dash-count { font-weight: 500; color: var(--sub); font-variant-numeric: tabular-nums; }
+.dash-todo-row { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.dash-todo-row:last-child { border-bottom: 0; }
+.dash-todo-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.dash-todo-what { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; color: var(--sub); }
+.dash-todo-who { font-size: 0.9375rem; font-weight: 700; }
+.dash-todo-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; white-space: nowrap; }
+.dash-todo-acts { display: flex; gap: 8px; align-items: center; }
+.dash-none { padding: 14px 18px; font-size: 0.8125rem; color: var(--sub); }
+.dash-rows { display: flex; flex-direction: column; }
+.dash-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 18px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none !important; font-size: 0.8125rem; }
+.dash-row:first-child { border-top: 0; }
+.dash-row:hover { background: var(--fill-2); }
+.dash-row-sub { font-size: 0.75rem; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-row-n { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.dash-row.has { font-weight: 600; }
+.dash-row.has .dash-row-n { color: var(--accentH); font-weight: 700; }
+.dash-activity-list .dash-activity-item { padding: 8px 18px; }
+.dash-act-by { margin-left: auto; white-space: nowrap; }
+/* Desktop: the whole home page fits the screen. Recent orders and activity share what is left and scroll inside their own cards. */
+@media (min-width: 1081px) and (min-height: 600px) {
+  .dash { height: 100%; min-height: 0; }
+  .dash-grid { flex: 1; min-height: 0; align-items: stretch; }
+  .dash-main, .dash-side { min-height: 0; }
+  .dash-todo { flex: 0 1 auto; max-height: 45%; overflow-y: auto; }
+  .dash-fill { flex: 0 1 auto; min-height: 110px; display: flex; flex-direction: column; overflow: hidden; }
+  .dash-grid :is(.dash-main, .dash-side) > .dash-fill:last-child { flex: 1 1 0; }
+  .dash-fill > :is(.tbl-wrap, .dash-activity-list) { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
+  .dash-fill .tbl thead th { position: sticky; top: 0; z-index: 1; }
+}
 @media (max-width: 1080px) { .dash-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .dash-todo-amt { flex-direction: row; align-items: baseline; gap: 8px; }
+  .dash-todo-acts { width: 100%; }
+  .dash-acts { position: relative; }
+  .dash-acts .q-menu { position: static; }
+  .dash-acts .q-menu .dl-list { left: 0; right: 0; }
+  .dash-todo-acts .btn { flex: 1; justify-content: center; }
+}
 .dash-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .dash-side { display: flex; flex-direction: column; min-width: 0; }
 .dash-side > .card { display: flex; flex-direction: column; height: 100%; }
@@ -1954,7 +1998,7 @@ dialog.modal.closing::backdrop { animation: overlayOut var(--dur-exit) linear fo
 .chart-line { fill: none; stroke: var(--link); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart-area { fill: color-mix(in srgb, var(--link) 12%, transparent); }
 .chart-dot { fill: var(--surface); stroke: var(--link); stroke-width: 2; }
-.chart-empty { padding: 24px 0; text-align: center; }
+.chart-empty { padding: 18px 0; text-align: center; }
 
 /* ── 27. Phones (and phones held sideways) ── */
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
@@ -2599,8 +2643,10 @@ input.qc-ok {
   .qc-tbl .qc-pf .btn, .btn-caret { min-width: 44px; min-height: 44px; }
   .qc-tbl input:not([type="checkbox"]), .qc-tbl .combobox-box { min-height: 44px; }
   /* Short text links: a 44px tap area that doesn't move the layout (phone cards keep the quote no compact) */
-  .dash-sec-head > a, .dash-card-head > a, .rpt-head > a, a.qno { position: relative; }
-  .dash-sec-head > a::before, .dash-card-head > a::before, .rpt-head > a::before, a.qno::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
+  .dash-sec-head > a, .dash-card-head > a, .rpt-head > a, a.qno, .chip-link { position: relative; }
+  /* The Docs chip keeps its small pill; the 44px goes into the invisible tap area below */
+  .chip-link { min-height: 0; }
+  .dash-sec-head > a::before, .dash-card-head > a::before, .rpt-head > a::before, a.qno::before, .chip-link::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
   .btn-xs { min-width: 44px; min-height: 44px; justify-content: center; }
   /* Icons grow with the 44px controls, otherwise they look lost inside them */
   :is(.btn-sm, .btn-xs, .btn-ic, .btn-caret, .btn-link, .act-icon-btn, .order-act-btn, .logout-btn, .pw-eye, .toast-x, .combobox-clear, .vchip-x) i, .btn.btn-sm.ic-only i { font-size: 1.25rem; }
@@ -2662,3 +2708,80 @@ input.qc-ok {
     background: var(--surface);
   }
 }
+
+/* Reports: the list of reports on the left, the chosen report on the right */
+.rpt-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
+.rpt-body { min-width: 0; }
+/* The report list: a quiet panel in the app's own sidebar language (icon, label, soft lit row) */
+.rpt-nav { position: sticky; top: 0; display: flex; flex-direction: column; padding: 6px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); }
+.rpt-nav-group { display: flex; flex-direction: column; padding: 2px 0; }
+.rpt-nav-items { display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px; }
+.rpt-nav-group.shut .rpt-nav-items { display: none; }
+.rpt-nav-group + .rpt-nav-group { border-top: 1px solid var(--border); }
+.rpt-nav h2 { margin: 0; font-size: 0.75rem; }
+.rpt-nav h2 button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; text-align: left; }
+.rpt-nav h2 button:hover { background: var(--fill-2); color: var(--text); }
+.rpt-nav h2 button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.rpt-nav h2 button[aria-expanded="true"] { color: var(--text); }
+.rpt-nav h2 button i { margin-left: auto; font-size: 0.75rem; transition: transform var(--dur-fast) linear; }
+.rpt-nav h2 button[aria-expanded="false"] i { transform: rotate(-90deg); }
+.rpt-nav-n { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rpt-nav a { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 8px; font-size: 0.8125rem; font-weight: 500; line-height: 1.25; color: var(--sub); text-decoration: none !important; transition: background var(--dur-fast) linear; }
+.rpt-nav a i { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; flex: none; }
+.rpt-nav a:hover { background: var(--fill-2); color: var(--text); }
+/* Selected: the same red icon tile and bold label as the main sidebar's .ni.active */
+.rpt-nav a.on { color: var(--text); font-weight: 700; }
+.rpt-nav a.on i { background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 10px -2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.rpt-nav a:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.rpt-title { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; display: inline-flex; align-items: center; margin: 0; }
+.rpt-period { font-size: 0.8125rem; color: var(--sub); margin-top: 2px; }
+/* Inside a report the chrome steps back: flat buttons, square-ish tables without a shadow */
+.rpt-body .reports-bar { align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid var(--border2); }
+.rpt-body .reports-bar-acts .btn-ghost { background: none; box-shadow: none; }
+.rpt-body .card { box-shadow: none; border-radius: 6px; }
+.rpt-body tfoot td { border-top: 2px solid var(--border2); background: var(--fill-2); }
+@media (any-pointer: coarse) { .rpt-nav a { min-height: 40px; } }
+@media (max-width: 900px) {
+  .rpt-shell { grid-template-columns: 1fr; gap: 12px; }
+  .rpt-nav { position: static; flex-direction: row; gap: 2px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+  .rpt-nav-group { flex-direction: row; align-items: center; flex: none; padding: 0; gap: 2px; }
+  .rpt-nav-group + .rpt-nav-group { border-top: 0; border-left: 1px solid var(--border); padding-left: 2px; }
+  .rpt-nav h2 { display: none; }
+  .rpt-nav-items, .rpt-nav-group.shut .rpt-nav-items { display: flex; flex-direction: row; gap: 2px; padding: 0; }
+  .rpt-nav a { white-space: nowrap; }
+  /* The totals row of a register on a phone card: label, note and amount on one wrapped line */
+  .rpt-body tfoot tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .rpt-body tfoot td { display: block; border: 0; background: none; padding: 0; width: auto; min-width: max-content; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+  .rpt-body tfoot td:last-child { margin-left: auto; }
+}
+
+/* Report figures: a row of equal cards, small label on top, the number large; red only when the figure is bad */
+.rpt-body .stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 0; margin-bottom: 16px; }
+.rpt-body .stats .stat { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; text-align: left; box-shadow: none; transition: none; overflow: visible; }
+.rpt-body .stats .stat:hover, .rpt-body .stats .stat:active { box-shadow: none; transform: none; border-color: var(--border); }
+.rpt-body .stats .stat-l { order: -1; white-space: normal; font-size: 0.75rem; font-weight: 500; letter-spacing: 0; line-height: 1.3; color: var(--sub); }
+.rpt-body .stats .stat-n { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; margin: 0; font-variant-numeric: tabular-nums; color: var(--text); }
+.rpt-body .stats .stat-n.cr { color: var(--red); }
+/* The older helper colours carry !important; in a report only red (a bad figure) is kept */
+.rpt-body .stats .stat-n:is(.co, .ca, .cg, .ct) { color: var(--text) !important; }
+.rpt-body .stats .stat:has(.stat-n.cr) { border-color: color-mix(in srgb, var(--red) 35%, var(--border)); background: color-mix(in srgb, var(--red) 4%, var(--card)); }
+.rpt-body .stats .stat-sub { margin: 0; font-size: 0.75rem; color: var(--muted); line-height: 1.3; }
+/* Report tables: headers may wrap so every column fits beside the report list */
+.rpt-body .tbl th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.rpt-body .tbl :is(th, td) { padding-left: 10px; padding-right: 10px; }
+.rpt-body .tbl :is(th, td):first-child { padding-left: 16px; }
+.rpt-body .tbl :is(th, td):last-child { padding-right: 16px; }
+.rpt-body .c-bar { min-width: 96px; }
+.rpt-body .sales-tbl :is(th, td):first-child { min-width: 180px; }
+.rpt-body .sales-tbl :is(th, td):not(:first-child) { padding-left: 6px; padding-right: 6px; }
+.rpt-body .tbl-ttl { font-size: 0.875rem; }
+.rpt-body .tbl-ttl .hint { font-weight: 400; margin-left: 8px; }
+.rpt-body .empty { padding: 32px 20px; }
+.rpt-body .card + .card, .rpt-body .stats + .card { margin-top: 16px; }
+@media (max-width: 900px) {
+  .rpt-body .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .rpt-body .stats .stat { align-items: flex-start; flex: none; width: auto; padding: 12px; }
+  .rpt-body .stats .stat-n { font-size: 1.25rem; }
+}
+/* A row a report flags (overdue, below minimum, rejected): a quiet red wash, the same in both themes */
+.rpt-body .tbl tbody tr.rpt-bad td { background: var(--bad-bg); }

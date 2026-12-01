@@ -74,8 +74,8 @@ export default async function RootLayout({ children }) {
     // more: on phones it sits in the More tab, so the tab bar keeps five tabs.
     const boss = ['admin', 'manager'].includes(me.role)
     nav = [
-      { section: 'Main' },
-      { href: '/', label: 'Dashboard', icon: 'ph-squares-four' },
+      { section: 'Sales' },
+      { href: '/', label: 'Today', icon: 'ph-calendar-check' },
       { href: '/orders', label: 'Orders', icon: 'ph-list-checks', badge: todo },
       // Every approved line in one flat list: mark ready, then ship. On phones it sits in More for admin / manager (five tabs).
       can(me, 'plant') && { href: '/dispatch', label: 'Dispatch Items', icon: 'ph-truck', more: boss },
@@ -89,7 +89,7 @@ export default async function RootLayout({ children }) {
           match: ['/inventory', '/production/fg', '/inventory/inwards', '/inventory/issue', '/inventory/adjust', '/inventory/scrap'],
         },
         ...(can(me, 'plant') ? [
-          { section: 'Operations' },
+          { section: 'Factory' },
           {
             href: '/production',
             label: 'Production',

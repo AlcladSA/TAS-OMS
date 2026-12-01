@@ -13,7 +13,7 @@ export default async function Salespeople({ searchParams }) {
   return (
     <>
       <ReportsHead tab="salespeople" p={p} exports={[['orders', 'Orders'], ['lines', 'Order lines']]} />
-      <SalesTable title="By salesperson" icon="ph-user" nameLabel="Salesperson" rows={bySales} empty="No quotes in this period" />
+      <SalesTable icon="ph-user" nameLabel="Salesperson" rows={bySales} empty="No quotes in this period" />
     </>
   )
 }
