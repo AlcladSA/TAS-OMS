@@ -7,19 +7,19 @@ import { LinkBusy } from '../../ui'
 // production ones are the views of /production/reports (?tab=).
 const GROUPS = [
   ['Sales', [
-    ['/admin/reports', 'Orders register'],
-    ['/admin/reports/salespeople', 'By salesperson'],
-    ['/admin/reports/customers', 'By customer'],
+    ['/admin/reports', 'Orders register', 'ph-file-text'],
+    ['/admin/reports/salespeople', 'By salesperson', 'ph-user'],
+    ['/admin/reports/customers', 'By customer', 'ph-storefront'],
   ]],
   ['Operations', [
-    ['/admin/reports/waiting', 'Waiting times'],
-    ['/admin/reports/dispatch', 'Dispatch register'],
+    ['/admin/reports/waiting', 'Waiting times', 'ph-clock'],
+    ['/admin/reports/dispatch', 'Dispatch register', 'ph-truck'],
   ]],
   ['Production', [
-    ['/production/reports?tab=output', 'Output and yield'],
-    ['/production/reports?tab=consumption', 'Day-wise consumption'],
-    ['/production/reports?tab=variance', 'Consumption variance'],
-    ['/production/reports?tab=scrap', 'Wastage and scrap'],
+    ['/production/reports?tab=output', 'Output and yield', 'ph-chart-bar'],
+    ['/production/reports?tab=consumption', 'Day-wise consumption', 'ph-calendar'],
+    ['/production/reports?tab=variance', 'Consumption variance', 'ph-scales'],
+    ['/production/reports?tab=scrap', 'Wastage and scrap', 'ph-recycle'],
   ]],
 ]
 
@@ -34,7 +34,7 @@ export default function ReportsNav({ boss }) {
       {GROUPS.filter(([group]) => boss || group === 'Production').map(([group, items]) => (
         <div key={group} className="rpt-nav-group">
           <h2>{group}</h2>
-          {items.map(([href, label]) => {
+          {items.map(([href, label, icon]) => {
             const [base, q] = href.split('?')
             const on = path === base && (!q || q === `tab=${tab}`)
             return (
@@ -45,7 +45,7 @@ export default function ReportsNav({ boss }) {
                 className={on ? 'on' : undefined}
                 aria-current={on ? 'page' : undefined}
               >
-                <LinkBusy />{label}
+                <LinkBusy /><i className={`ph ${icon}`} />{label}
               </Link>
             )
           })}
