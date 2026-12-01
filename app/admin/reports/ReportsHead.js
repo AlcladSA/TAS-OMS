@@ -5,13 +5,13 @@ import DriveSyncButton from '../../DriveSyncButton'
 const TITLES = { '': 'Orders register', salespeople: 'By salesperson', customers: 'By customer', waiting: 'Waiting times', dispatch: 'Dispatch register' }
 
 // The report's name, the period every report shares, and this report's downloads. periodless: the report ignores dates.
-export default function ReportsHead({ tab, p, exports = [], periodless }) {
+export default function ReportsHead({ tab, p, exports = [], periodless, title, note, csv }) {
   const base = `/admin/reports${tab ? `/${tab}` : ''}`
   return (
     <div className="reports-bar">
       <div>
-        <h1 className="rpt-title">{TITLES[tab]}</h1>
-        <div className="rpt-period">{periodless ? 'Right now, whatever the period' : p.from === p.to ? day(p.from) : `${day(p.from)} to ${day(p.to)}`}</div>
+        <h1 className="rpt-title">{title || TITLES[tab]}</h1>
+        <div className="rpt-period">{periodless ? (periodless === true ? 'Right now, whatever the period' : periodless) : `${p.from === p.to ? day(p.from) : `${day(p.from)} to ${day(p.to)}`}${note ? ` · ${note}` : ''}`}</div>
       </div>
       <div className="reports-bar-acts">
         {!periodless && (
@@ -19,6 +19,7 @@ export default function ReportsHead({ tab, p, exports = [], periodless }) {
             <DateRange from={p.from} to={p.to} />
           </form>
         )}
+        {csv && <a className="btn btn-ghost btn-sm" href={csv}><i className="ph ph-download-simple" />Export CSV</a>}
         {exports.length > 0 && (
           <details className="dl-menu q-menu">
             <summary className="btn btn-ghost btn-sm">

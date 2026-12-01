@@ -2769,3 +2769,7 @@ input.qc-ok {
   .rpt-body .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rpt-body .stat { align-items: flex-start; text-align: left; flex: none; width: auto; }
 }
+/* A row a report flags (overdue, below minimum, rejected): a quiet red wash, the same in both themes */
+.rpt-body .tbl tbody tr.rpt-bad td { background: var(--bad-bg); }
+/* With twenty reports the list can be taller than the screen: it scrolls on its own, the report stays put */
+@media (min-width: 901px) { .rpt-nav { max-height: calc(100dvh - 110px); overflow-y: auto; scrollbar-width: thin; } }
