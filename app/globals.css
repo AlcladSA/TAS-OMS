@@ -1997,7 +1997,10 @@ dialog.modal.closing::backdrop { animation: overlayOut var(--dur-exit) linear fo
 .chart-line { fill: none; stroke: var(--link); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart-area { fill: color-mix(in srgb, var(--link) 12%, transparent); }
 .chart-dot { fill: var(--surface); stroke: var(--link); stroke-width: 2; }
-.chart-empty { padding: 24px 0; text-align: center; }
+.chart-empty { padding: 18px 0; text-align: center; }
+.dash-stat-cmp { font-size: 0.75rem; margin-top: 3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-stat-cmp.up { color: var(--green); }
+.dash-stat-cmp.down { color: var(--red); }
 
 /* ── 27. Phones (and phones held sideways) ── */
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {

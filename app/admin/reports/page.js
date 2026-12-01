@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { CustName, LinkBusy } from '../../ui'
 import { requireRole } from '@/lib/server'
-import { dispatch, pct, period, sales, waiting } from '@/lib/reports'
+import { change, dispatch, pct, period, previous, sales, waiting } from '@/lib/reports'
 import { int, money } from '@/lib/tas'
 import ReportsHead from './ReportsHead'
 import { Chart, weekOf, weeks } from './Charts'
@@ -9,13 +9,14 @@ import { Chart, weekOf, weeks } from './Charts'
 export const metadata = { title: { absolute: 'Reports · TAS OS' } }
 
 // One headline number for the period; the whole tile links to its detailed report.
-function Kpi({ href, icon, value, label, sub, bad }) {
+function Kpi({ href, icon, value, label, sub, bad, zero, cmp }) {
   return (
-    <Link prefetch={false} href={href} className="dash-stat has">
+    <Link prefetch={false} href={href} className={`dash-stat ${zero ? 'is-zero' : 'has'}`}>
       <div className="dash-stat-top"><i className={`ph ${icon}`} /><i className="ph ph-caret-right" /></div>
       <div className="dash-stat-num">{value}</div>
       <div className="dash-stat-lbl">{label}</div>
       <div className={`dash-stat-sub${bad ? ' bad' : ''}`}>{sub}</div>
+      {cmp && <div className={`dash-stat-cmp ${cmp.dir}`}>{cmp.text}</div>}
     </Link>
   )
 }
@@ -36,7 +37,8 @@ function Card({ title, href, link, children }) {
 export default async function Reports({ searchParams }) {
   await requireRole('manager') // admin + manager
   const p = period(await searchParams)
-  const [s, w, d] = await Promise.all([sales(p), waiting(), dispatch(p)])
+  const prev = previous(p)
+  const [s, w, d, s0, d0] = await Promise.all([sales(p), waiting(), dispatch(p), sales(prev), dispatch(prev)])
   const waitingNow = w.reduce((n, q) => n + q.rows.length, 0)
   const overdue = w.reduce((n, q) => n + q.old, 0)
 
@@ -51,20 +53,20 @@ export default async function Reports({ searchParams }) {
       <ReportsHead tab="" p={p} exports={[['orders', 'Orders'], ['lines', 'Order lines'], ['dispatches', 'Dispatches'], ['invoices', 'Invoices']]} />
 
       <div className="rpt-kpis">
-        <Kpi href={`/admin/reports/customers?${p.qs}`} icon="ph-currency-circle-dollar" value={`SAR ${money(s.value)}`} label="Approved value"
+        <Kpi href={`/admin/reports/customers?${p.qs}`} icon="ph-currency-circle-dollar" value={`SAR ${money(s.value)}`} label="Approved value" zero={!s.value} cmp={change(s.value, s0.value, prev.n)}
           sub={`${s.approved} orders · ${pct(s.approved, s.decided)} win rate`} />
-        <Kpi href={`/admin/reports/salespeople?${p.qs}`} icon="ph-file-text" value={int(s.orders.length)} label="Quotations"
+        <Kpi href={`/admin/reports/salespeople?${p.qs}`} icon="ph-file-text" value={int(s.orders.length)} label="Quotations" zero={!s.orders.length} cmp={change(s.orders.length, s0.orders.length, prev.n)}
           sub={`${s.approved} approved · ${s.orders.length - s.decided} in review`} />
-        <Kpi href={`/admin/reports/dispatch?${p.qs}`} icon="ph-truck" value={`${int(d.pcs)} PCS`} label="Dispatched"
+        <Kpi href={`/admin/reports/dispatch?${p.qs}`} icon="ph-truck" value={`${int(d.pcs)} PCS`} label="Dispatched" zero={!d.pcs} cmp={change(d.pcs, d0.pcs, prev.n)}
           sub={`${d.rows.length} DOs · ${money(d.m2)} m²`} />
-        <Kpi href="/admin/reports/waiting" icon="ph-clock" value={int(waitingNow)} label="Waiting now" bad={overdue > 0}
+        <Kpi href="/admin/reports/waiting" icon="ph-clock" value={int(waitingNow)} label="Waiting now" zero={!waitingNow} bad={overdue > 0}
           sub={overdue > 0 ? `${overdue} waiting over 7 days` : 'None over 7 days'} />
       </div>
 
       <div className="charts">
-        <Chart title="Approved value per week (SAR)" kind="line" unit="SAR" points={valueWeeks}
+        <Chart title="Approved value per week (SAR)" unit="SAR" points={valueWeeks} empty="No approved orders in this period."
           summary={`Approved value per week from ${p.from} to ${p.to}: ${valueWeeks.map((w) => `${w.label} SAR ${money(w.value)}`).join(', ')}`} />
-        <Chart title="Pieces on Delivery Orders per week" kind="bar" unit="PCS" points={pcsWeeks}
+        <Chart title="Pieces on Delivery Orders per week" unit="PCS" points={pcsWeeks} empty="No delivery orders in this period."
           summary={`Pieces on Delivery Orders per week: ${pcsWeeks.map((w) => `${w.label} ${w.value}`).join(', ')}`} />
       </div>
 

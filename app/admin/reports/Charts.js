@@ -3,7 +3,7 @@ import { money } from '@/lib/tas'
 // Small server-drawn charts for the Reports overview: one series per chart, plotted to scale from zero.
 // The report tables underneath stay the accessible, exact version; the SVG carries a one-line summary.
 const W = 560
-const H = 200
+const H = 150
 const PAD = { l: 52, r: 12, t: 14, b: 28 }
 
 // Round the top of the axis up to 1, 2 or 5 × a power of ten, and give four even steps.
@@ -15,7 +15,7 @@ function niceMax(v) {
 }
 const short = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k` : String(+n.toFixed(1)))
 
-export function Chart({ title, points, kind = 'bar', unit = '', summary }) {
+export function Chart({ title, points, kind = 'bar', unit = '', summary, empty = 'No data in this period.' }) {
   const max = niceMax(Math.max(0, ...points.map((p) => p.value)))
   const iw = W - PAD.l - PAD.r
   const ih = H - PAD.t - PAD.b
@@ -28,8 +28,8 @@ export function Chart({ title, points, kind = 'bar', unit = '', summary }) {
   return (
     <figure className="chart">
       <figcaption className="chart-ttl">{title}</figcaption>
-      {points.length === 0 ? (
-        <p className="muted text-sm chart-empty">No data in this period.</p>
+      {!points.some((p) => p.value > 0) ? (
+        <p className="muted text-sm chart-empty">{empty} Try a longer period.</p>
       ) : (
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} preserveAspectRatio="xMidYMid meet">
           {ticks.map((t) => (

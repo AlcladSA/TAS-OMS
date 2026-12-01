@@ -1170,8 +1170,10 @@ export function DateRange({ from, to, children }) {
   const presets = [
     ['Today', t, t],
     ['Last 7 days', iso(new Date(Date.parse(t) - 6 * 864e5)), t],
+    ['Last 30 days', iso(new Date(Date.parse(t) - 29 * 864e5)), t],
     ['This month', `${t.slice(0, 7)}-01`, t],
     ['Last month', iso(new Date(Date.UTC(y, m - 2, 1))), iso(new Date(Date.UTC(y, m - 1, 0)))],
+    ['This year', `${y}-01-01`, t],
   ]
   const pick = (f, to2) => {
     const form = ref.current?.closest('form')
