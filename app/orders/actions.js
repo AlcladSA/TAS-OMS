@@ -451,6 +451,8 @@ export async function generateBatchPI(fd) {
   }
 
   if (priceChanged && !note) go(path, 'error', 'Prices differ from the quotation — enter a reason.')
+  const transport = String(fd.get('transport') ?? '').trim() === '' ? Number(batch.transport || 0) : num(fd.get('transport'))
+  if (isNaN(transport) || transport < 0) go(path, 'error', 'Transport charges must be 0 or more.')
 
   let piNo = null
   const rpcRes = await db().rpc('generate_batch_pi', {
@@ -496,7 +498,9 @@ export async function generateBatchPI(fd) {
     }).eq('id', o.id)
   }
 
-  await logEvent(o.id, me, 'PI generated', `${piNo}${priceChanged ? ` · price changed: ${note}` : ''}`)
+  // The PI bills this batch's transport; the DO's figure is the default, accounts may correct it here.
+  if (transport !== Number(batch.transport || 0)) await db().from('order_batches').update({ transport }).eq('id', batchId)
+  await logEvent(o.id, me, 'PI generated', `${piNo}${priceChanged ? ` · price changed: ${note}` : ''}${transport !== Number(batch.transport || 0) ? ` · transport ${money(batch.transport)} → ${money(transport)}` : ''}`)
   revalidatePath('/', 'layout')
   go(path, 'ok', `Proforma Invoice ${piNo} generated.`)
 }

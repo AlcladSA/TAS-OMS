@@ -1133,3 +1133,7 @@ The order dialog has a "Raw material used" section: the production reports (DPRs
 ## 78. Batch-wise opening stock upload, RM and FG (3 Dec 2026)
 
 Both opening-stock CSVs take an optional **batch** column (both downloadable templates now have it): one row per batch, so a material held in three batches takes three rows; a row without a batch becomes the batch OPENING as before. `supabase/migrate-043.sql` (**run it once**) lets `post_adjustment` keep the batch on the RM stock move, adds fg_moves.batch_no and lets `post_fg_adjustment` keep it too. Until it is run, an RM upload with batches still loads but every row lands in batch OPENING; an FG upload gives a clear message. FG stock is not split by batch anywhere else yet, so the FG batch is only recorded on the movement. Found the same day: the vendor master (seed_vendors.sql) is a copy of the customer list (117 of 119 names, VDR-112 = CUS-112 etc.), which is why vendors and customers look the same; the customer picker on quotations is correct.
+
+## 79. Transport charges on the PI (3 Dec 2026)
+
+The Make PI dialog has a **Transport charges** box, filled with the transport entered on the Delivery Order (Ship dialog). Accounts can change it before making the PI; the figure is saved on the shipment (order_batches.transport), so the printed PI, the payment balance and the receivables report all use it, and a change is noted in the order timeline. The Ship / DO dialog already had its own Transport Charges box. No database change.
