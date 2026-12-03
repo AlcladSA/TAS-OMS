@@ -14,6 +14,7 @@ export async function GET() {
     material_code: m.code,
     material_name: m.name,
     uom: m.uom || 'KG',
+    batch: '',
     qty: '',
   }))
 
@@ -22,6 +23,7 @@ export async function GET() {
     ['material_code', (r) => r.material_code],
     ['material_name', (r) => r.material_name],
     ['uom', (r) => r.uom],
+    ['batch', (r) => r.batch],
     ['qty', (r) => r.qty],
   ]))
 }

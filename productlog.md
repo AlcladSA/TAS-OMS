@@ -1129,3 +1129,7 @@ A new quotation has a **Currency** picker (the PO list of currencies; USD and AE
 ## 77. Order dialog: raw material used, by batch (3 Dec 2026)
 
 The order dialog has a "Raw material used" section: the production reports (DPRs) that made pieces for the order's lines, and each RM they took off the line with its batch and quantity (stock moves of type USE, which carry the batch picked or FIFO-assigned). Loaded with the dialog's history (`orderRmUsed` in lib/server.js). A DPR made for several orders in a clubbed plan is listed whole, so its RM is not split between them. Shown only once the order has production.
+
+## 78. Batch-wise opening stock upload, RM and FG (3 Dec 2026)
+
+Both opening-stock CSVs take an optional **batch** column (both downloadable templates now have it): one row per batch, so a material held in three batches takes three rows; a row without a batch becomes the batch OPENING as before. `supabase/migrate-043.sql` (**run it once**) lets `post_adjustment` keep the batch on the RM stock move, adds fg_moves.batch_no and lets `post_fg_adjustment` keep it too. Until it is run, an RM upload with batches still loads but every row lands in batch OPENING; an FG upload gives a clear message. FG stock is not split by batch anywhere else yet, so the FG batch is only recorded on the movement. Found the same day: the vendor master (seed_vendors.sql) is a copy of the customer list (117 of 119 names, VDR-112 = CUS-112 etc.), which is why vendors and customers look the same; the customer picker on quotations is correct.

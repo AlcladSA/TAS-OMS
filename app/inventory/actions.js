@@ -261,7 +261,8 @@ export async function postAdjustment(_prev, fd) {
   done(back, `${no} posted.`)
 }
 
-// Go-live stock from Excel (CSV): store_code, material_code, qty. Refused for any store + material that
+// Go-live stock from Excel (CSV): store_code, material_code, qty, and an optional batch column (one row per batch).
+// Refused for any store + material that
 // already has stock entries, so it can't be loaded twice.
 export async function importOpening(fd) {
   const me = await requireRole('manager')
@@ -287,9 +288,10 @@ export async function importOpening(fd) {
     const m = mat[r.material_code.toUpperCase()]
     if (!s) go(P, 'error', `Row ${i + 2}: no store with code "${r.store_code}".`)
     if (!m) go(P, 'error', `Row ${i + 2}: no material with code "${r.material_code}".`)
-    if (seen.has(`${s}-${m}`)) go(P, 'error', `Row ${i + 2}: ${r.material_code} in ${r.store_code} appears twice.`)
-    seen.add(`${s}-${m}`)
-    lines.push({ store: s, material: m, qty: q, note: file.name })
+    const batch = String(r.batch || '').trim().toUpperCase()
+    if (seen.has(`${s}-${m}-${batch}`)) go(P, 'error', `Row ${i + 2}: ${r.material_code} in ${r.store_code}${batch ? `, batch ${batch},` : ''} appears twice.`)
+    seen.add(`${s}-${m}-${batch}`)
+    lines.push({ store: s, material: m, qty: q, note: file.name, ...(batch && { batch }) })
   }
   if (!lines.length) go(P, 'error', 'No materials with qty > 0 were found in the file. Enter quantities for the items you have in stock.')
   const { data: no, error } = await db().rpc('post_adjustment', { p_type: 'OPENING', p_date: date, p_lines: lines, p_by: me.full_name })
