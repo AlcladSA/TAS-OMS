@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { createQuote, quickAddCustomer, updateOrder } from '../actions'
 import { calcM2, day, describe, lineTotal, money, plural, today, totals, vatPct } from '@/lib/tas'
 import { Combobox, Modal, UnsavedGuard, useModalClose } from '../../ui'
+import { CURRENCIES, FX_FIXED } from '../../inventory/po/poMoney'
 
 const PICKS = ['brand', 'color_code', 'grade', 'core', 'skin', 'width', 'length', 'thickness']
 const LABELS = { grade: 'Grade', core: 'Core', skin: 'Al skin', width: 'Width', length: 'Length', thickness: 'Thickness' }
@@ -79,6 +80,11 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
   const fgOptions = useMemo(() => fgs.map((f) => ({ value: String(f.id), label: fgName(f), badge: f.b_grade ? 'B-grade' : undefined })), [fgs])
   const anyCustom = lines.some((l) => l.custom)
   const [transport, setTransport] = useState(initial?.transport || '0')
+  // Currency and VAT exemption are chosen on a new quote only; an admin edit keeps the order's own.
+  const [cur, setCur] = useState('SAR')
+  const [fx, setFx] = useState('1')
+  const [exempt, setExempt] = useState(false)
+  const pickCur = (v) => { setCur(v); setFx(v === 'SAR' ? '1' : FX_FIXED[v] || '') }
   const confirmRef = useRef(null)
   const formData = useRef(null)
   const errRef = useRef(null)
@@ -96,12 +102,13 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
     const color_name = colors[l.color_code] || l.color_name || ''
     return { color_name, description: l.brand ? describe({ ...l, color_name }) : '', m2, total: lineTotal(m2, +l.qty, +l.price) }
   })
-  const rate = edit ? edit.vat_rate : vatRate
+  const rate = edit ? edit.vat_rate : exempt ? 0 : vatRate
+  const cc = edit ? edit.currency || 'SAR' : cur
   const t = totals(calc, +transport || 0, rate)
   const filled = lines.filter((l) => l.brand && +l.qty > 0).length
   // Credit limit: open orders of this customer plus this quote.
   const limit = c?.credit_limit != null ? Number(c.credit_limit) : null
-  const used = (exposure[c?.id] || 0) + t.total
+  const used = (exposure[c?.id] || 0) + t.total * (cc === 'SAR' ? 1 : Number(fx) || 0)
   const overLimit = limit != null && used > limit
   const pickCustomer = (val) => {
     setCustomerId(val)
@@ -206,6 +213,24 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
           </div>
           <Ro label="Quote date" value={day(edit?.quote_date || today())} />
           <Ro label="Validity" value="15 Days" />
+          {!edit && (
+            <div className="fg">
+              <label htmlFor="currency">Currency</label>
+              <Combobox id="currency" name="currency" value={cur} onChange={pickCur} required
+                options={CURRENCIES.map(([code, n]) => ({ value: code, label: code, sub: n }))} />
+            </div>
+          )}
+          {!edit && cur !== 'SAR' && (
+            <div className="fg">
+              <label htmlFor="fx">1 {cur} in SAR</label>
+              <input id="fx" name="fx" type="number" inputMode="decimal" step="any" min={0.000001} required value={fx} onChange={(e) => setFx(e.target.value)} placeholder="Rate" />
+            </div>
+          )}
+          {!edit && (
+            <label className="chk" style={{ alignSelf: 'end', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input type="checkbox" name="vat_exempt" checked={exempt} onChange={(e) => setExempt(e.target.checked)} />VAT exempt (0%)
+            </label>
+          )}
         </div>
 
         {c ? (
@@ -277,7 +302,7 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
                   <><th>Brand</th><th>Color code</th><th>Grade</th><th>Core</th><th>Al skin</th>
                     <th>Width</th><th>Length</th><th>Thickness</th><th title="Sold from B-grade stock">B-grade</th></>
                 ) : <th colSpan={9}>Finished good</th>}
-                <th>Qty (PCS)</th><th>Unit price</th><th className="r">Total M2</th><th className="r">Total (SAR)</th><th><span className="sr-only">Remove</span></th>
+                <th>Qty (PCS)</th><th>Unit price</th><th className="r">Total M2</th><th className="r">Total ({cc})</th><th><span className="sr-only">Remove</span></th>
               </tr>
             </thead>
             {lines.length === 0 ? (
@@ -323,7 +348,7 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
                     <td className="c-qty" data-label="Qty (PCS)"><input name="qty" type="number" inputMode="numeric" min={l.min || 0} step="1" value={l.qty} title={l.min ? `${l.min} PCS already dispatched` : undefined} onChange={(e) => set(i, 'qty', e.target.value)} aria-label={`qty line ${i + 1}`} /></td>
                     <td className="c-price" data-label="Unit price"><input name="price" type="number" inputMode="decimal" min="0" step="0.01" value={l.price} onChange={(e) => set(i, 'price', e.target.value)} aria-label={`price line ${i + 1}`} /></td>
                     <td className="num c-m2" data-label="Total M2">{calc[i]?.m2 ? money(calc[i].m2) : <span className="muted">—</span>}</td>
-                    <td className="num fw6 c-total" data-label="Total (SAR)">{calc[i]?.total ? money(calc[i].total) : <span className="muted">—</span>}</td>
+                    <td className="num fw6 c-total" data-label={`Total (${cc})`}>{calc[i]?.total ? money(calc[i].total) : <span className="muted">—</span>}</td>
                     <td className="c-del">
                       {l.locked ? (
                         <span className="line-lock" role="img" aria-label={`Line ${i + 1} is on a Delivery Order and can't be removed`} title="On a Delivery Order, so it can't be removed"><i className="ph ph-lock-simple" /></span>
@@ -373,18 +398,18 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
             <textarea id="notes" name="notes" rows={4} defaultValue={initial?.notes} />
           </div>
           <div className="sum">
-            <div>Subtotal (SAR) <b>{money(t.subtotal)}</b></div>
-            <div><label htmlFor="transport" className="sub" style={{ fontWeight: 400 }}>Transport (SAR)</label>
+            <div>Subtotal ({cc}) <b>{money(t.subtotal)}</b></div>
+            <div><label htmlFor="transport" className="sub" style={{ fontWeight: 400 }}>Transport ({cc})</label>
               <input id="transport" name="transport" type="number" inputMode="decimal" min="0" step="0.01" value={transport} onChange={(e) => setTransport(e.target.value)} />
             </div>
-            <div>VAT {vatPct(rate)} (SAR) <b>{money(t.vat)}</b></div>
-            <div className="grand">Total (SAR) <b>{money(t.total)}</b></div>
+            <div>{Number(rate) ? `VAT ${vatPct(rate)} (${cc})` : 'VAT exempt'} <b>{money(t.vat)}</b></div>
+            <div className="grand">Total ({cc}) <b>{money(t.total)}</b></div>
           </div>
         </div>
       </div>
 
       <div className="form-bar">
-        <span className="form-bar-total">Total incl. VAT <b>SAR {money(t.total)}</b></span>
+        <span className="form-bar-total">{Number(rate) ? 'Total incl. VAT' : 'Total, VAT exempt'} <b>{cc} {money(t.total)}</b></span>
         <Link prefetch={false} className="btn btn-ghost" href={edit ? `/orders?view=${edit.id}` : '/orders'}>Cancel</Link>
         <button className="btn btn-primary" disabled={pending}>
           {pending ? <span className="spin" /> : <i className={`ph ${edit ? 'ph-check' : 'ph-seal-check'}`} />}
@@ -400,7 +425,7 @@ export default function QuoteForm({ customers: listed, options, fgs = [], salesp
           </div>
         </div>
         <div className="modal-body">
-          <p><b><bdi>{c?.name || 'Customer'}</bdi></b> · {filled} line{filled === 1 ? '' : 's'} · <b>SAR {money(t.total)}</b> incl. VAT.</p>
+          <p><b><bdi>{c?.name || 'Customer'}</bdi></b> · {filled} line{filled === 1 ? '' : 's'} · <b>{cc} {money(t.total)}</b> {Number(rate) ? 'incl. VAT' : 'VAT exempt'}.</p>
           {overLimit && <div className="banner warn"><i className="ph ph-warning" /><span>Over the credit limit: SAR {money(used)} of SAR {money(limit)}.</span></div>}
           <p>{edit
             ? 'Documents already issued keep their numbers; printing them again shows the corrected details.'

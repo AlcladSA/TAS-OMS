@@ -77,9 +77,10 @@ const snapshot = (c) => ({
 // Credit check for the timeline: open orders of the customer plus this one, against its limit.
 async function creditNote(c, total, skipOrder) {
   if (c.credit_limit == null) return ''
-  const { data: open } = await QUEUES.ACTIVE(db().from('orders').select('id, transport, vat_rate, items:order_items(total)').eq('customer_id', c.id), await batchQueues())
+  // '*' so this still works before migrate-042 adds fx_rate; a quote in another currency counts at its SAR value.
+  const { data: open } = await QUEUES.ACTIVE(db().from('orders').select('*, items:order_items(total)').eq('customer_id', c.id), await batchQueues())
   const used = (open || []).filter((o) => String(o.id) !== String(skipOrder))
-    .reduce((s, o) => s + totals(o.items, o.transport, o.vat_rate).total, 0) + total
+    .reduce((s, o) => s + totals(o.items, o.transport, o.vat_rate).total * (Number(o.fx_rate) || 1), 0) + total
   return used > Number(c.credit_limit) ? ` · over credit limit: SAR ${money(used)} of ${money(c.credit_limit)}` : ''
 }
 
@@ -122,10 +123,16 @@ export async function createQuote(_prev, fd) {
   if (lineError) return { error: lineError }
 
   const s = await getSettings()
-  const rate = Number(s.vat_pct) / 100
+  const rate = fd.get('vat_exempt') ? 0 : Number(s.vat_pct) / 100
+  const currency = String(fd.get('currency') || 'SAR').toUpperCase()
+  if (!/^[A-Z]{3}$/.test(currency)) return { error: 'Pick the quotation currency.' }
+  const fx = currency === 'SAR' ? 1 : num(fd.get('fx'))
+  if (!(fx > 0)) return { error: `Enter how many SAR 1 ${currency} is.` }
   const transport = num(fd.get('transport'))
   const { data: order, error } = await db().from('orders').insert({
     vat_rate: rate,
+    // Only sent for another currency, so SAR quotes keep working before migrate-042 is run.
+    ...(currency !== 'SAR' && { currency, fx_rate: fx }),
     ...snapshot(c),
     salesperson_id: sp.id,
     salesperson_name: sp.full_name,
@@ -133,14 +140,14 @@ export async function createQuote(_prev, fd) {
     transport: transport > 0 ? transport : 0,
     created_by: me.id,
   }).select('id, quote_no').single()
-  if (error) return { error: error.message }
+  if (error) return { error: /currency|fx_rate/.test(error.message) ? 'Run migrate-042.sql in Supabase first: it adds a currency to quotations.' : error.message }
 
   const { error: e2 } = await db().from('order_items').insert(items.map(({ line_id, ...it }) => ({ ...it, order_id: order.id })))
   if (e2) {
     await db().from('orders').delete().eq('id', order.id)
     return { error: e2.message }
   }
-  const total = totals(items, transport > 0 ? transport : 0, rate).total
+  const total = totals(items, transport > 0 ? transport : 0, rate).total * fx // in SAR, for the credit check and auto-approve
   const credit = await creditNote(c, total, order.id)
   await logEvent(order.id, me, 'Quotation created', `${items.length} line${items.length > 1 ? 's' : ''}${credit}`)
 
