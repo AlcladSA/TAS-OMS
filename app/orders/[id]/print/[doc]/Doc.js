@@ -157,8 +157,8 @@ export default function Doc({ doc, o, batch, s }) {
           <tbody>
             <tr><th>SUBTOTAL</th><td>{money(t.subtotal)}</td></tr>
             <tr><th>TRANSPORT</th><td>{money(t.transport)}</td></tr>
-            <tr><th>VAT ({vatPct(o.vat_rate)})</th><td>{money(t.vat)}</td></tr>
-            <tr className="grand"><th>TOTAL (SAR)</th><td>SAR {money(t.total)}</td></tr>
+            <tr><th>{Number(o.vat_rate) ? `VAT (${vatPct(o.vat_rate)})` : 'VAT (EXEMPT)'}</th><td>{money(t.vat)}</td></tr>
+            <tr className="grand"><th>TOTAL ({o.currency || 'SAR'})</th><td>{o.currency || 'SAR'} {money(t.total)}</td></tr>
           </tbody>
         </table>
       )}

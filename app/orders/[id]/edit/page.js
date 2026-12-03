@@ -26,7 +26,7 @@ export default async function EditOrder({ params }) {
     <QuoteForm
       {...data}
       me={me}
-      edit={{ id: o.id, quote_no: o.quote_no, quote_date: o.quote_date, vat_rate: o.vat_rate }}
+      edit={{ id: o.id, quote_no: o.quote_no, quote_date: o.quote_date, vat_rate: o.vat_rate, currency: o.currency }}
       initial={{
         customer_id: o.customer_id ? String(o.customer_id) : '',
         salesperson_id: o.salesperson_id || '',

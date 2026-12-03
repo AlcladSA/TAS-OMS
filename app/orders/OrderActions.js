@@ -294,6 +294,12 @@ export function PiAction({ o, batch, back, label = 'PI', size = ' btn-sm', autoO
               </tbody>
             </table>
           </div>
+          <div className="fg" style={{ maxWidth: 260, marginTop: 12 }}>
+            <label htmlFor={`pi-transport-${batch.id}`}>Transport charges ({o.currency || 'SAR'})</label>
+            <input id={`pi-transport-${batch.id}`} name="transport" type="number" inputMode="decimal" min="0" step="0.01"
+              defaultValue={Number(batch.transport) || 0} />
+            <span className="muted text-xs">Filled from the Delivery Order; change it if the invoice charges a different amount.</span>
+          </div>
           {changed && (
             <div className="fg pi-reason">
               <label htmlFor={`note-${batch.id}`}>Reason for the price change <span className="req">*</span></label>

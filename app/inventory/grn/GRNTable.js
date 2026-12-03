@@ -140,6 +140,9 @@ export default function GRNTable({ rows = [], listParams = {}, term = '', show =
                     label="GRN slip"
                     title={`${g.grn_no} · Goods Receipt Note`}
                   />
+                  {(g.po?.id || g.po_id) && (
+                    <DocView href={`/inventory/print?type=po&id=${g.po?.id || g.po_id}`} icon="ph-file-text" label="PO doc" title={`${g.po?.po_no || 'PO'} · Purchase Order`} />
+                  )}
                   {g.status === 'DONE' && (
                     <DocView href={`/inventory/print?type=qc&id=${g.id}`} icon="ph-seal-check" label="QC report" title={`${g.grn_no} · Incoming inspection report`} />
                   )}

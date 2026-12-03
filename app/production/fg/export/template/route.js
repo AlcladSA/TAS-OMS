@@ -21,6 +21,7 @@ export async function GET() {
     width: item.width != null ? item.width : '',
     length: item.length != null ? item.length : '',
     thickness: item.thickness != null ? item.thickness : '',
+    batch: '',
     pcs: '',
   }))
 
@@ -35,6 +36,7 @@ export async function GET() {
     ['width', (r) => r.width],
     ['length', (r) => r.length],
     ['thickness', (r) => r.thickness],
+    ['batch', (r) => r.batch],
     ['pcs', (r) => r.pcs],
   ]))
 }

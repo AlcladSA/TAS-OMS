@@ -1112,3 +1112,32 @@ After comparing the report lists of Zoho Inventory, ERPNext and Odoo and several
 
 The factory outline is gone. After several rounds (striped letters, the company's oval logo on a white tile, a flat first try at this one) the user asked for the icon of their other app in red: three stacked sheets with the name printed across the top one. `app/Logo.js` draws three sheets with softened corners (white, then two pink tints) and TAS in red laid flat on the top sheet, at every size. The letters are the wide TAS of the company logo with its pointed T, redrawn by eye from the 83px letterhead copy; the oval ring is left out because it closes up at icon sizes. The tile is a square red gradient (`LOGO_BG`), 40px in the sidebar and 52px on the sign-in page; `apple-icon.js`, `pwa-icon` and `app/icon.svg` use the same drawing. The manifest adds `&v=5` so installed apps drop the year-long cached icon. Note for later: the icon generator (next/og) fails with an empty reply if a component is used inside the `<svg>`, so the sheets are plain paths.
 - **Sidebar icon larger (2 Dec, user request).** The sidebar tile is 46px (was 40px).
+
+## 74. Opening stock shows under Opening, not In (3 Dec 2026)
+
+On RM & FG IMS, opening stock loaded with "Opening stock" appeared in the In column: `stock_summary` counted as Opening only what moved before the first day of the period, and opening stock is normally loaded with a date inside it. `supabase/migrate-040.sql` (**run it once in the SQL Editor**) redefines `stock_summary` and `fg_stock_summary` so a move of type OPENING always counts as Opening and is left out of In and Out. Closing is unchanged and Opening + In - Out = Closing still holds. No app code changed; the stock pages, the scrap yard page and both CSV exports read the same functions.
+
+## 75. Inspection reports print real min / max, width tolerance 10 % (3 Dec 2026)
+
+A size-based check (thickness or width of the ordered material) now prints its worked-out MIN. RANGE and MAX. RANGE on the incoming inspection report (e.g. 72 and 88 µm for 0.08 mm film) in place of the paper wording, so the reason for "Out of spec" is visible (`app/inventory/QcSheet.js`). At the user's request the width of adhesive film (AD-03) and protective film (PF-02) is now ± 10 % of the ordered width, was ± 2 mm: `supabase/migrate-041.sql` (**run it once in the SQL Editor**); the format wording in `lib/qcFormats.js` matches. Thickness was already ± 10 %. Existing reports re-check against the new range when opened, so a 1510 mm reading on 1530 mm film stops showing "Out of spec"; a 50 µm reading on 80 µm film still does.
+- **PO doc on GRNs (same day).** The GRN list's Document column also has a "PO doc" button opening that GRN's purchase order, beside GRN slip and QC report.
+
+## 76. Quotation currency and VAT exempt (3 Dec 2026)
+
+A new quotation has a **Currency** picker (the PO list of currencies; USD and AED fill their pegged SAR rate) with a "1 XXX in SAR" rate, and a **VAT exempt (0%)** tick. Exempt quotes are saved with vat_rate 0 and print "VAT (EXEMPT)"; the quote form, confirm box and printed quote / PI / tax documents show the currency in place of SAR. `supabase/migrate-042.sql` adds orders.currency and orders.fx_rate (**run it once**; until then SAR quotes still save and another currency gives a clear message). The credit check and auto-approve compare in SAR using the rate. An admin edit keeps the order's currency and VAT. Not converted yet: order lists, the order dialog and the reports still show amounts without converting them to SAR, so a USD quote is added in as if it were riyals.
+
+## 77. Order dialog: raw material used, by batch (3 Dec 2026)
+
+The order dialog has a "Raw material used" section: the production reports (DPRs) that made pieces for the order's lines, and each RM they took off the line with its batch and quantity (stock moves of type USE, which carry the batch picked or FIFO-assigned). Loaded with the dialog's history (`orderRmUsed` in lib/server.js). A DPR made for several orders in a clubbed plan is listed whole, so its RM is not split between them. Shown only once the order has production.
+
+## 78. Batch-wise opening stock upload, RM and FG (3 Dec 2026)
+
+Both opening-stock CSVs take an optional **batch** column (both downloadable templates now have it): one row per batch, so a material held in three batches takes three rows; a row without a batch becomes the batch OPENING as before. `supabase/migrate-043.sql` (**run it once**) lets `post_adjustment` keep the batch on the RM stock move, adds fg_moves.batch_no and lets `post_fg_adjustment` keep it too. Until it is run, an RM upload with batches still loads but every row lands in batch OPENING; an FG upload gives a clear message. FG stock is not split by batch anywhere else yet, so the FG batch is only recorded on the movement. Found the same day: the vendor master (seed_vendors.sql) is a copy of the customer list (117 of 119 names, VDR-112 = CUS-112 etc.), which is why vendors and customers look the same; the customer picker on quotations is correct.
+
+## 79. Transport charges on the PI (3 Dec 2026)
+
+The Make PI dialog has a **Transport charges** box, filled with the transport entered on the Delivery Order (Ship dialog). Accounts can change it before making the PI; the figure is saved on the shipment (order_batches.transport), so the printed PI, the payment balance and the receivables report all use it, and a change is noted in the order timeline. The Ship / DO dialog already had its own Transport Charges box. No database change.
+
+## 80. RM shortages name the material by code and name (3 Dec 2026)
+
+Every raw-material shortage message now shows the material code beside its name: the "materials short" line in Create production order, the "Short in the RM store" line in Issue RM, and the database error when an issue, DPR or adjustment would take more than a store holds (`check_stock`, **run supabase/migrate-044.sql once**; until then that error shows the code only).

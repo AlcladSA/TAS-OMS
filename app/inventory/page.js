@@ -148,7 +148,7 @@ export default async function Stock({ searchParams }) {
                       <i className="ph ph-file-arrow-down" />Download Template
                     </a>
                   </div>
-                  <p>Save the Excel sheet as <b>CSV UTF-8</b> with the columns <b>store_code, material_code, qty</b>.</p>
+                  <p>Save the Excel sheet as <b>CSV UTF-8</b> with the columns <b>store_code, material_code, qty</b>, and <b>batch</b> if you track batches: one row per batch, so a material in three batches takes three rows. Without a batch the stock is one batch called Opening stock.</p>
                   <p className="muted">The store must exist under Settings → Stores, and the material under Settings → Materials. A store + material that already has entries is refused, so the file can't be loaded twice.</p>
                   <div className="fg">
                     <label htmlFor="rm-odate">Opening date</label>

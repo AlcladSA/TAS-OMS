@@ -80,7 +80,7 @@ export default async function FGStock({ searchParams }) {
                       <i className="ph ph-file-arrow-down" />Download Template
                     </a>
                   </div>
-                  <p>Save the Excel sheet as <b>CSV UTF-8</b> with the columns <b>store_code, brand, grade, color_code, color_name, core, skin, width, length, thickness, pcs</b> — the same values as on quotes.</p>
+                  <p>Save the Excel sheet as <b>CSV UTF-8</b> with the columns <b>store_code, brand, grade, color_code, color_name, core, skin, width, length, thickness, pcs</b>, and <b>batch</b> if you track batches (one row per batch) — the same values as on quotes.</p>
                   <p className="muted">Each product + size becomes an FG item (made once). A store + item that already has FG stock is refused, so the file can't be loaded twice.</p>
                   <div className="fg"><label htmlFor="odate">Opening date</label><input id="odate" name="date" type="date" defaultValue={today()} max={today()} required /></div>
                   <FileDrop name="file" accept=".csv,text/csv" hint="CSV, max 4 MB" maxMB={4} />

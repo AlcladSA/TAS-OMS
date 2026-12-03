@@ -297,7 +297,8 @@ export async function postFgAdjustment(_prev, fd) {
 }
 
 // FG opening stock from Excel (CSV): store_code, brand, grade, color_code, color_name, core, skin, width, length,
-// thickness, pcs. Items are found or made from the attributes, as for order lines. Once per store + item.
+// thickness, pcs, and an optional batch column. Items are found or made from the attributes, as for order lines.
+// Once per store + item + batch.
 const FG_COLS = ['store_code', 'brand', 'grade', 'color_code', 'color_name', 'core', 'skin', 'width', 'length', 'thickness', 'pcs']
 export async function importFgOpening(fd) {
   const me = await requireRole('manager')
@@ -326,11 +327,12 @@ export async function importFgOpening(fd) {
     lines.push({
       store, qty: pcs, note: file.name, brand: r.brand, grade: r.grade || null, color_code: r.color_code || null, color_name: r.color_name || null,
       core: r.core || null, skin: n(r.skin), width: n(r.width), length: n(r.length), thickness: n(r.thickness),
+      ...(String(r.batch || '').trim() && { batch: String(r.batch).trim().toUpperCase() }),
     })
   }
   if (!lines.length) go(P, 'error', 'No products with pcs > 0 were found in the file. Enter piece counts for the items you have in stock.')
   const { data: no, error } = await db().rpc('post_fg_adjustment', { p_type: 'OPENING', p_date: date, p_lines: lines, p_by: me.full_name })
-  if (error) go(P, 'error', err(error).error)
+  if (error) go(P, 'error', /batch_no/.test(error.message) ? 'Run migrate-043.sql in Supabase first: it adds batches to FG stock.' : err(error).error)
   await logEvent(null, me, 'FG opening stock loaded', `${no} · ${plural(lines.length, 'line')} · ${fmt(lines.reduce((s, l) => s + l.qty, 0))} pcs · ${file.name}`)
   done(P, `${no}: FG opening stock loaded for ${plural(lines.length, 'line')}.`)
 }

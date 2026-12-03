@@ -126,6 +126,7 @@ export default function IssueRmPanel({ lines = [], materials = [], stockMap = {}
       ...st,
       uom,
       material_name: mat?.name || r.bom_name || r.layer_name,
+      material_code: mat?.code || '',
       want,
       short,
       issue,
@@ -149,7 +150,7 @@ export default function IssueRmPanel({ lines = [], materials = [], stockMap = {}
   const badBatches = rows.filter((r) => r.batchOff || r.overBatch)
   const shorts = rows.filter((r) => r.material_id && r.short > 0)
   const moving = rows.filter((r) => r.material_id && !r.isDup && r.issue > 0)
-  const pending = shorts.map((r) => `${r.material_name} ${fmt(r.short)} ${r.uom}`).join(', ')
+  const pending = shorts.map((r) => `${r.material_code ? `${r.material_code} ` : ''}${r.material_name} ${fmt(r.short)} ${r.uom}`).join(', ')
   const blocked = shorts.length > 0 && !partial
   const poHref = `/inventory/po?new=1&lines=${shorts.map((r) => `${r.material_id}:${r.short}`).join(',')}`
 
