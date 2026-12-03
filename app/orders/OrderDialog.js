@@ -296,6 +296,30 @@ export default function OrderDialog({ o, history, me, back, closeHref, openBatch
         </div>
       </section>
 
+      {history?.rm?.length > 0 && (
+        <section className="profile-section">
+          <h2 className="profile-section-ttl">
+            <i className="ph ph-stack" />Raw material used <span className="badge b-none">{history.rm.length}</span>
+          </h2>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Production report</th><th>Material</th><th>Batch</th><th className="r">Qty used</th></tr></thead>
+              <tbody>
+                {history.rm.map((r, i) => (
+                  <tr key={i}>
+                    <td className="nowrap" data-label="Production report"><span className="fw6">{r.dpr}</span><span className="mat-sub">{day(r.date)}</span></td>
+                    <td data-label="Material"><span className="mat-name">{r.name}</span><span className="mat-sub">{r.code}</span></td>
+                    <td className="nowrap" data-label="Batch">{r.batch === 'OPENING' ? 'Opening stock' : r.batch || '—'}</td>
+                    <td className="num nowrap" data-label="Qty used">{int(r.qty)} <span className="muted text-xs">{r.uom}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted text-xs" style={{ margin: '8px 0 0' }}>From the production reports that made this order&apos;s pieces. A report that also made other orders is shown whole.</p>
+        </section>
+      )}
+
       {batches.length > 0 && (
         <section className="profile-section">
           <h2 className="profile-section-ttl">

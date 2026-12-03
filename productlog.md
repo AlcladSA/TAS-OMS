@@ -1125,3 +1125,7 @@ A size-based check (thickness or width of the ordered material) now prints its w
 ## 76. Quotation currency and VAT exempt (3 Dec 2026)
 
 A new quotation has a **Currency** picker (the PO list of currencies; USD and AED fill their pegged SAR rate) with a "1 XXX in SAR" rate, and a **VAT exempt (0%)** tick. Exempt quotes are saved with vat_rate 0 and print "VAT (EXEMPT)"; the quote form, confirm box and printed quote / PI / tax documents show the currency in place of SAR. `supabase/migrate-042.sql` adds orders.currency and orders.fx_rate (**run it once**; until then SAR quotes still save and another currency gives a clear message). The credit check and auto-approve compare in SAR using the rate. An admin edit keeps the order's currency and VAT. Not converted yet: order lists, the order dialog and the reports still show amounts without converting them to SAR, so a USD quote is added in as if it were riyals.
+
+## 77. Order dialog: raw material used, by batch (3 Dec 2026)
+
+The order dialog has a "Raw material used" section: the production reports (DPRs) that made pieces for the order's lines, and each RM they took off the line with its batch and quantity (stock moves of type USE, which carry the batch picked or FIFO-assigned). Loaded with the dialog's history (`orderRmUsed` in lib/server.js). A DPR made for several orders in a clubbed plan is listed whole, so its RM is not split between them. Shown only once the order has production.
