@@ -1137,3 +1137,7 @@ Both opening-stock CSVs take an optional **batch** column (both downloadable tem
 ## 79. Transport charges on the PI (3 Dec 2026)
 
 The Make PI dialog has a **Transport charges** box, filled with the transport entered on the Delivery Order (Ship dialog). Accounts can change it before making the PI; the figure is saved on the shipment (order_batches.transport), so the printed PI, the payment balance and the receivables report all use it, and a change is noted in the order timeline. The Ship / DO dialog already had its own Transport Charges box. No database change.
+
+## 80. RM shortages name the material by code and name (3 Dec 2026)
+
+Every raw-material shortage message now shows the material code beside its name: the "materials short" line in Create production order, the "Short in the RM store" line in Issue RM, and the database error when an issue, DPR or adjustment would take more than a store holds (`check_stock`, **run supabase/migrate-044.sql once**; until then that error shows the code only).

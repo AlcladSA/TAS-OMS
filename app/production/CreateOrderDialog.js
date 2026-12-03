@@ -166,7 +166,7 @@ export default function CreateOrderDialog({ products = [], f, short = 0, lines =
             {short_.length ? (
               <>
                 <span className="badge b-bad"><i className="ph ph-warning" />{short_.length} material{short_.length > 1 ? 's' : ''} short</span>{' '}
-                <span className="muted">{short_.map((b) => (b.material_id ? `${b.material_name} ${fmt(b.short)} ${b.uom}` : `${b.layer_name} (not in Materials)`)).join(' · ')}</span>{' '}
+                <span className="muted">{short_.map((b) => (b.material_id ? `${b.material_code} ${b.material_name} ${fmt(b.short)} ${b.uom}` : `${b.layer_name} (not in Materials)`)).join(' · ')}</span>{' '}
                 {short_.some((b) => b.material_id) && (
                   <Link prefetch={false} href={`/inventory/po?new=1&lines=${short_.filter((b) => b.material_id).map((b) => `${b.material_id}:${b.short}`).join(',')}`}>Raise PO</Link>
                 )}
