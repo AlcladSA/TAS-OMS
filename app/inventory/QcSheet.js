@@ -1,6 +1,6 @@
 import { QC_ADDRESS, QC_COMPANY, QC_SHEETS } from '@/lib/qcFormats'
 import { dmy, qty } from '@/lib/tas'
-import { isBad, shown } from './grn/qc'
+import { isBad, rangeOf, shown } from './grn/qc'
 
 // Every batch of a checked GRN as its format's sheet, one printed page each. grn needs po, items (with m) and
 // invoice_no; checks: all qc_checks; forms: qc_forms by code. Materials without a format print nothing.
@@ -71,16 +71,22 @@ export default function QcSheet({ form, checks, m, results = {}, head, remarks, 
           <tr className="qcs-head">
             <td>TESTING PROPERTIES</td><td>METHOD</td><td>UNIT</td><td>MIN. RANGE</td><td>MAX. RANGE</td><td colSpan={2}>TEST RESULTS</td><td>REMARKS</td>
           </tr>
-          {sheet.rows.map((row, r) => (
+          {sheet.rows.map((row, r) => {
+            // A size-based check (e.g. ± 10 % of the ordered thickness) prints its worked-out min and max for this
+            // material in the MIN / MAX columns, in place of the paper format's wording.
+            const c = byCode[row.find((x) => x.res)?.res]
+            const range = c?.ref && row[3]?.text != null && row[4]?.text != null && row[3].cs === 1 && row[4].cs === 1 ? rangeOf(c, m) : null
+            return (
             <tr key={r} className="qcs-row">
               {row.flatMap((cell, i) => (
-                cell.text != null ? <td key={i} colSpan={cell.cs} rowSpan={cell.rs} className={cell.left ? 'qcs-l' : 'qcs-c'}>{cell.text}</td>
+                cell.text != null ? <td key={i} colSpan={cell.cs} rowSpan={cell.rs} className={cell.left ? 'qcs-l' : 'qcs-c'}>{range && (i === 3 || i === 4) ? qty(range[i - 3]) : cell.text}</td>
                   : cell.head ? [<td key={i} colSpan={2} className="qcs-c qcs-b">{cell.head}</td>, <td key={`h${i}`} />]
                     : cell.res !== undefined ? (cell.res ? result(cell, i) : [<td key={i} colSpan={2} />, <td key={`b${i}`} />])
                       : null
               ))}
             </tr>
-          ))}
+            )
+          })}
           <tr className="qcs-rem"><th className="qcs-l">Remarks:</th><td colSpan={7}>{remarks}</td></tr>
           <tr className="qcs-sign"><td colSpan={8}><span>Tested By{testedBy ? ` (${testedBy})` : ''}</span><span>Approved By</span></td></tr>
         </tbody>

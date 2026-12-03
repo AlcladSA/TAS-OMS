@@ -1116,3 +1116,7 @@ The factory outline is gone. After several rounds (striped letters, the company'
 ## 74. Opening stock shows under Opening, not In (3 Dec 2026)
 
 On RM & FG IMS, opening stock loaded with "Opening stock" appeared in the In column: `stock_summary` counted as Opening only what moved before the first day of the period, and opening stock is normally loaded with a date inside it. `supabase/migrate-040.sql` (**run it once in the SQL Editor**) redefines `stock_summary` and `fg_stock_summary` so a move of type OPENING always counts as Opening and is left out of In and Out. Closing is unchanged and Opening + In - Out = Closing still holds. No app code changed; the stock pages, the scrap yard page and both CSV exports read the same functions.
+
+## 75. Inspection reports print real min / max, width tolerance 10 % (3 Dec 2026)
+
+A size-based check (thickness or width of the ordered material) now prints its worked-out MIN. RANGE and MAX. RANGE on the incoming inspection report (e.g. 72 and 88 µm for 0.08 mm film) in place of the paper wording, so the reason for "Out of spec" is visible (`app/inventory/QcSheet.js`). At the user's request the width of adhesive film (AD-03) and protective film (PF-02) is now ± 10 % of the ordered width, was ± 2 mm: `supabase/migrate-041.sql` (**run it once in the SQL Editor**); the format wording in `lib/qcFormats.js` matches. Thickness was already ± 10 %. Existing reports re-check against the new range when opened, so a 1510 mm reading on 1530 mm film stops showing "Out of spec"; a 50 µm reading on 80 µm film still does.
